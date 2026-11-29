@@ -1,0 +1,1442 @@
+# ======================================================================
+# Egern 配置：手自一体智能优选版（注释版）
+# 思路：每个地区有「手动」(select) + 「智能」(smart) 两个组，由「xx可用」(fallback)
+#       串起来：优先用你手动选的节点，它不可用时自动切到智能优选；
+#       最外层「地区」(conditional) 组在家里 WiFi(OpenWRT_5G) 时直连。
+#       🔒 = 已脱敏的敏感信息
+# ======================================================================
+
+# 是否启用 IPv6：关闭后只走 IPv4
+ipv6: false
+# 仅虚拟网卡（VIF）模式：只靠 VPN 虚拟接口接管流量
+vif_only: true
+# 全局是否阻止 QUIC(HTTP/3)。优先级：代理 > 策略组 > 全局；YouTube、京东组在组内单独开了阻止
+block_quic: false
+# 切换节点（手动/测速/故障转移/订阅更新）后立刻断开旧连接，让流量马上走新节点
+close_connections_on_policy_change: true
+# 是否隐藏状态栏 VPN 图标
+hide_vpn_icon: false
+# 自定义 GeoIP 数据库（Loyalsoldier 版，国家判断用）
+geoip_db_url: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/Country.mmdb
+# 自定义 ASN 数据库（asn 规则用）
+asn_db_url: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/GeoLite2-ASN.mmdb
+# 代理测速 URL（走代理访问苹果测试页）
+proxy_latency_test_url: https://www.apple.com/library/test/success.html
+# 直连测速 URL（vivo 的 generate_204，http 明文）
+direct_latency_test_url: http://wifi.vivo.com.cn/generate_204
+# 兼容路由模式
+compat_route: false
+# 包含所有网络流量（false 时，下面三个 include_* 不生效）
+include_all_networks: false
+# 包含 APNs 推送流量（需 include_all_networks 开启）
+include_apns: false
+# 包含蜂窝服务流量（需 include_all_networks 开启）
+include_cellular_services: false
+# 包含本地网络流量（需 include_all_networks 开启）
+include_local_networks: false
+# 不进入虚拟接口（不经过 Egern）的网段，即局域网直通
+vif_excluded_routes:
+- 192.168.0.0/24
+- 172.16.0.0/12
+- 10.0.0.0/8
+- 192.168.0.0/16
+# 回环
+vif_hairpin_addresses:
+- 10.7.1.1
+- 10.7.0.1
+# ----------------------------------------------------------------------
+# DNS：bootstrap 解析上游域名；upstreams 是命名的上游组；
+# forward 按顺序匹配，第一条命中的决定用哪个上游；proxy_nameservers 专门解析节点域名
+# ----------------------------------------------------------------------
+dns:
+  # 引导 DNS：只用来解析下面各 DoT/DoH 上游自身的域名（阿里/腾讯公共 DNS）
+  bootstrap:
+  - 223.6.6.6
+  - 223.5.5.5
+  - 119.29.29.29
+  - 182.254.116.116
+  # 命名上游组，供 forward 引用
+  upstreams:
+    # system = 使用系统/路由器 DNS（家里 OpenWRT 自己处理）
+    SSID转发:
+    - system
+    # 谷歌系：DoT 到 Google DNS
+    谷歌:
+    - tls://8.8.8.8
+    # 国外默认：DoT 到 Cloudflare + Google
+    国外:
+    - tls://1.1.1.1
+    - tls://8.8.8.8
+    # 国内默认：阿里(DoT+DoH3)、腾讯(DoT)
+    国内:
+    - tls://223.5.5.5
+    - tls://223.6.6.6
+    - h3://223.5.5.5/dns-query
+    - h3://223.6.6.6/dns-query
+    - tls://1.12.12.12
+    - tls://120.53.53.53
+    # 腾讯系域名专用
+    腾讯:
+    - tls://1.12.12.12
+    - tls://120.53.53.53
+    # 阿里系域名专用
+    阿里:
+    - tls://223.5.5.5
+    - tls://223.6.6.6
+    - h3://223.5.5.5/dns-query
+    - h3://223.6.6.6/dns-query
+    # 字节系（抖音）：这里用的是阿里 DNS，不是字节自家 DNS
+    字节:
+    - tls://223.5.5.5
+    - tls://223.6.6.6
+    - h3://223.5.5.5/dns-query
+    - h3://223.6.6.6/dns-query
+    # 代理服务器域名解析，使用国内DNS
+    订阅:
+    - tls://223.5.5.5
+    - tls://223.6.6.6
+    - h3://223.5.5.5/dns-query
+    - h3://223.6.6.6/dns-query
+    - tls://1.12.12.12
+    - tls://120.53.53.53
+  # 转发规则：按顺序匹配，命中即用对应上游
+  forward:
+  # 在家里 WiFi(OpenWRT_5G) 时全部交给系统 DNS（路由器）
+  - ssid:
+      match: OpenWRT_5G
+      value: SSID转发
+      disabled: false
+  # csg.cn（南方电网）用阿里 DNS
+  - domain_suffix:
+      match: csg.cn
+      value: 阿里
+      disabled: false
+  # YouTube 域名 → 谷歌 DNS
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/YouTube/YouTube.list
+      value: 谷歌
+      disabled: false
+  # Google 域名 → 谷歌 DNS
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Google/Google.list
+      value: 谷歌
+      disabled: false
+  # 抖音域名 → 字节组（实际是阿里 DNS）
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/DouYin/DouYin.list
+      value: 字节
+      disabled: false
+  # TestFlight → 国外 DNS
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/TestFlight/TestFlight.list
+      value: 国外
+      disabled: false
+  # 苹果（国内可用域名）→ 国内 DNS
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Apple/Apple_All_No_Resolve.list
+      value: 国内
+      disabled: false
+  # 阿里系 → 阿里 DNS
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Alibaba/Alibaba_All_No_Resolve.list
+      value: 阿里
+      disabled: false
+  # 腾讯系 → 腾讯 DNS
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Tencent/Tencent_All_No_Resolve.list
+      value: 腾讯
+      disabled: false
+  # .cn 后缀 → 国内 DNS
+  - domain_suffix:
+      match: cn
+      value: 国内
+      disabled: false
+  # ChinaMax 国内域名集合 → 国内 DNS
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/ChinaMax/ChinaMax_All_No_Resolve.list
+      value: 国内
+      disabled: false
+  # 兜底：其余所有域名 → 国外 DNS
+  - domain_wildcard:
+      match: '*'
+      value: 国外
+      disabled: false
+  # 解析代理节点域名专用 DNS（配置后这类解析强制直连）
+  proxy_nameservers:
+  - 订阅
+# ----------------------------------------------------------------------
+# 策略组（共 67 个）
+# ----------------------------------------------------------------------
+policy_groups:
+# ===== ① 应用分流组（select 手动选）：规则命中后在这里选地区；选项里的「香港」等是下面的 conditional 组 =====
+- select:
+    name: Telegram
+    policies:
+    - 香港
+    - 台湾
+    - 美国
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Telegram.png
+    hidden: false
+- select:
+    name: Spotify
+    policies:
+    - 美国
+    - 日本
+    - 香港
+    - 台湾
+    - 新加坡
+    - 便宜流量
+    - 中国
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Spotify.png
+    hidden: false
+# YouTube：block_quic 开启，强制走 TCP，避免 QUIC 经代理不稳定
+- select:
+    name: YouTube
+    policies:
+    - 香港
+    - 台湾
+    - 美国
+    - 新加坡
+    - 日本
+    - 便宜流量
+    - 其他
+    flatten: false
+    block_quic: true
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/YouTube.png
+    hidden: false
+- select:
+    name: Google
+    policies:
+    - 美国
+    - 香港
+    - 台湾
+    - 新加坡
+    - 日本
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Google.png
+    hidden: false
+- select:
+    name: Emby
+    policies:
+    - 便宜流量
+    - 中国
+    - 香港
+    - 台湾
+    - 美国
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Emby.png
+    hidden: false
+- select:
+    name: Global-AI
+    policies:
+    - 美国
+    - 香港
+    - 台湾
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://iili.io/KQ6UzHN.png
+    hidden: false
+- select:
+    name: TikTok
+    policies:
+    - 日本
+    - 香港
+    - 台湾
+    - 美国
+    - 新加坡
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TikTok.png
+    hidden: false
+- select:
+    name: GitHub
+    policies:
+    - 美国
+    - 香港
+    - 日本
+    - 新加坡
+    - 台湾
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png
+    hidden: false
+- select:
+    name: Instagram
+    policies:
+    - 美国
+    - 香港
+    - 台湾
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Instagram.png
+    hidden: false
+- select:
+    name: Twitter
+    policies:
+    - 美国
+    - 香港
+    - 台湾
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Twitter.png
+    hidden: false
+- select:
+    name: Microsoft
+    policies:
+    - 中国
+    - 美国
+    - 香港
+    - 台湾
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Microsoft.png
+    hidden: false
+- select:
+    name: TestFlight
+    policies:
+    - 便宜流量
+    - 日本
+    - 新加坡
+    - 台湾
+    - 香港
+    - 中国
+    - 美国
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/testflight(2).png
+    hidden: false
+- select:
+    name: Apple
+    policies:
+    - 中国
+    - 香港
+    - 台湾
+    - 美国
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Apple.png
+    hidden: false
+- select:
+    name: Speedtest
+    policies:
+    - 国外
+    - 香港
+    - 台湾
+    - 美国
+    - 新加坡
+    - 日本
+    - 其他
+    - 便宜流量
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Speedtest.png
+    hidden: false
+# ===== ② 地区入口组（conditional）：在家 WiFi(OpenWRT_5G) 时 → 中国(直连)，否则 → 对应的「xx可用」故障转移组（隐藏）=====
+- conditional:
+    name: 香港
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 香港可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+    hidden: true
+- conditional:
+    name: 台湾
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 台湾可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+    hidden: true
+- conditional:
+    name: 美国
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 美国可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+    hidden: true
+- conditional:
+    name: 新加坡
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 新加坡可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+    hidden: true
+- conditional:
+    name: 日本
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 日本可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+    hidden: true
+- conditional:
+    name: 其他
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 其他可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+    hidden: true
+# 便宜流量（低倍率节点）：入口组
+- conditional:
+    name: 便宜流量
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 便宜流量可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: true
+# 国外：兜底入口组，漏网之鱼和 Global 规则走这里
+- conditional:
+    name: 国外
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 国外可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+    hidden: true
+# ===== ③ 地区可用组（fallback）：先用「xx手动」，不可用时自动切到「xx智能」，每 300 秒检查一次 =====
+- fallback:
+    name: 香港可用
+    policies:
+    - 香港手动
+    - 香港智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+    hidden: true
+- fallback:
+    name: 台湾可用
+    policies:
+    - 台湾手动
+    - 台湾智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+    hidden: true
+- fallback:
+    name: 美国可用
+    policies:
+    - 美国手动
+    - 美国智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+    hidden: true
+- fallback:
+    name: 新加坡可用
+    policies:
+    - 新加坡手动
+    - 新加坡智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+    hidden: true
+- fallback:
+    name: 日本可用
+    policies:
+    - 日本手动
+    - 日本智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+    hidden: true
+- fallback:
+    name: 其他可用
+    policies:
+    - 其他手动
+    - 其他智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+    hidden: true
+- fallback:
+    name: 便宜流量可用
+    policies:
+    - 便宜流量手动
+    - 便宜流量智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: true
+- fallback:
+    name: 国外可用
+    policies:
+    - 国外手动
+    - 国外智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+    hidden: true
+# ===== ④ 地区智能组（smart）：自动选稳健节点。priorities 数值 <1 提升优先级，>1 降低优先级；
+#        filter 是节点名正则；节点来自「订阅」组（flatten 展开）=====
+- smart:
+    name: 香港智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(香港|HK|HongKong|Hong Kong|HKBN|HGC|HKIX|🇭🇰|港|穗|深港|京港)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+    hidden: true
+    priorities:
+      良心: 1.5
+      '0.8': 0.8
+- smart:
+    name: 台湾智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(台湾|TW|Taiwan|TaiWan|臺湾|台|🇹🇼|台中|台北|高雄|新竹|TPE|TWBN|TW-)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+    hidden: true
+    priorities:
+      良心: 1.5
+- smart:
+    name: 美国智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(美国|US|United States|USA|美|洛杉矶|圣何塞|达拉斯|芝加州|纽约|西雅图|弗吉尼亚|亚特兰大|芝加哥|凤凰城|波特兰|LAX|SJC|SEA|IAD|DFW|ATL|PHX|🇺🇸)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+    hidden: true
+    priorities:
+      良心: 1.5
+- smart:
+    name: 新加坡智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(新加坡|SG|Singapore|Sing|SGP|🇸🇬|新加|狮城)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+    hidden: true
+    priorities:
+      良心: 1.5
+- smart:
+    name: 日本智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(日本|JP|Japan|Tokyo|大阪|东京|大阪|埼玉|九州|北海道|软银|Softbank|IIJ|KDDI|NTT|🇯🇵|东京都|大阪府|大阪市|大阪城|东京塔|东京湾|TYO|KIX|HND|NRT)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+    hidden: true
+    priorities:
+      良心: 1.5
+- smart:
+    name: 其他智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(香港|港区|Hong[\s_-]*Kong|日本|东京|大阪|Japan|台湾|台北|新北|Taiwan|新加坡|狮城|Singapore|美国|美西|美东|美中|洛杉矶|圣何塞|纽约|西雅图|United[\s_-]*States|(?i:HK|JP|TW|SG|US|USA)(?![a-z])|(?i)(?<![a-z])(HK|JP|TW|SG|US|USA))).*$
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+    hidden: true
+    priorities:
+      爱坤: 0.8
+      良心: 1.5
+      韩国: 0.6
+- smart:
+    name: 便宜流量智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: (?i)良心|0.01|0.1|0.5
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: true
+    priorities:
+      '0.01': 0.1
+      '0.1': 0.4
+      新加坡: 0.9
+- smart:
+    name: 国外智能
+    policies:
+    - 订阅
+    flatten: true
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+    hidden: true
+    priorities:
+      爱坤-香港: 0.9
+      良心: 1.5
+# ===== ⑤ 地区手动组（select）：自己挑节点；这里是 UI 里能看到的组 =====
+- select:
+    name: 香港手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(香港|HK|HongKong|Hong Kong|HKBN|HGC|HKIX|🇭🇰|港|穗|深港|京港)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+    hidden: false
+- select:
+    name: 台湾手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(台湾|TW|Taiwan|TaiWan|臺湾|台|🇹🇼|台中|台北|高雄|新竹|TPE|TWBN|TW-)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+    hidden: false
+- select:
+    name: 美国手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(美国|US|United States|USA|美|洛杉矶|圣何塞|达拉斯|芝加州|纽约|西雅图|弗吉尼亚|亚特兰大|芝加哥|凤凰城|波特兰|LAX|SJC|SEA|IAD|DFW|ATL|PHX|🇺🇸)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+    hidden: false
+- select:
+    name: 新加坡手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(新加坡|SG|Singapore|Sing|SGP|🇸🇬|新加|狮城)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+    hidden: false
+- select:
+    name: 日本手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(日本|JP|Japan|Tokyo|大阪|东京|大阪|埼玉|九州|北海道|软银|Softbank|IIJ|KDDI|NTT|🇯🇵|东京都|大阪府|大阪市|大阪城|东京塔|东京湾|TYO|KIX|HND|NRT)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+    hidden: false
+- select:
+    name: 其他手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(香港|港区|Hong[\s_-]*Kong|日本|东京|大阪|Japan|台湾|台北|新北|Taiwan|新加坡|狮城|Singapore|美国|美西|美东|美中|洛杉矶|圣何塞|纽约|西雅图|United[\s_-]*States|(?i:HK|JP|TW|SG|US|USA)(?![a-z])|(?i)(?<![a-z])(HK|JP|TW|SG|US|USA))).*$
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+    hidden: false
+- select:
+    name: 便宜流量手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: (?i)良心|0.01|0.1
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: false
+- select:
+    name: 国外手动
+    policies:
+    - 订阅
+    flatten: true
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+    hidden: false
+# ===== ⑥ 国内 App 组：默认只有 DIRECT，需要时可手动换 =====
+- select:
+    name: 微信
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/wechat(1).png
+    hidden: true
+- select:
+    name: QQ
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/QQ.png
+    hidden: true
+# 京东：block_quic 开启
+- select:
+    name: 京东
+    policies:
+    - DIRECT
+    flatten: false
+    block_quic: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/jingdong.png
+    hidden: true
+- select:
+    name: 网易
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Netease.png
+    hidden: true
+- select:
+    name: 高德
+    policies:
+    - DIRECT
+    flatten: false
+    block_quic: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/tengxunditu.png
+    hidden: true
+- select:
+    name: 百度
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/baidunetdisk(1).png
+    hidden: true
+- select:
+    name: 抖音
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/TikTok_1.png
+    hidden: true
+- select:
+    name: BiliBili
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/bilibili_3.png
+    hidden: true
+- select:
+    name: QQ音乐
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/kugou.png
+    hidden: true
+- select:
+    name: 小米
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/mega.png
+    hidden: true
+- select:
+    name: 阿里巴巴
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Taobao.png
+    hidden: true
+- select:
+    name: 拼多多
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/pinduoduo.png
+    hidden: true
+- select:
+    name: 中国电信
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/dianxin.png
+    hidden: true
+- select:
+    name: 中国移动
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/yidong(1).png
+    hidden: true
+- select:
+    name: 中国
+    policies:
+    - DIRECT
+    flatten: false
+    block_quic: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/CN.png
+    hidden: true
+# ===== ⑦ 广告拦截组：REJECT-NO-DROP（拒绝但不丢包，App 报错更快）=====
+- select:
+    name: 猎杀广告
+    policies:
+    - REJECT-NO-DROP
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Adblock.png
+    hidden: true
+# ===== ⑧ 订阅组：节点的来源（external 是旧写法，等价于带 urls 的 select）=====
+# ⚠️ urls 还是占位符「你的订阅链接」，需要填你的机场订阅；filter 会剔除名称含 流量/剩余/到期/官网/落地/中继/专线/游戏/备用 等字样的节点（如果你的真实节点名里带这些词也会被过滤掉）
+- external:
+    name: 订阅
+    type: select
+    urls:
+    - 你的订阅链接
+    filter: ^(?!.*(重置|试用|过期| 官网|Date|过期|GB|Day|到期|维护|失效|演示|官方|免费|流量|剩余|已用|跑路|待补|补货|停用|禁售|禁用|故障|测速|备用|应急|落地|回程|中继|Relay|Tunnel|游戏|专线|备用|待续| Construction|Expired|Free|Trial|Test|Demo|Maintain|Outage|Sold.?Out|Closed)).*(?!^$)
+    update_interval: 7200
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/02ProxySoftLogo/Egern.png
+    hidden: false
+# ----------------------------------------------------------------------
+# 分流规则：从上到下首个命中即生效；disabled: true 的规则不参与匹配
+# ----------------------------------------------------------------------
+rules:
+# 屏蔽 STUN（防止 WebRTC 泄露真实 IP）
+- protocol:
+    name: stun
+    match: stun
+    policy: REJECT
+    disabled: false
+# --- 内网/本机/组播/路由器域名 直连：用 blackmatrix7 的 Lan 规则集替代原来 6 条手写 ip_cidr ---
+# 覆盖私网/回环/链路本地/CGNAT(100.64/10，含 Tailscale)/组播等网段 + 常见路由器管理域名 + 反向解析域名；
+# 同时去掉了原来的 192.128.0.0/16 公网段笔误。排在最前面，越早命中越好
+- rule_set:
+    name: Lan
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Lan/Lan.list
+    policy: DIRECT
+    disabled: false
+# 屏蔽系统升级检测
+- rule_set:
+    name: 屏蔽系统升级
+    match: https://raw.githubusercontent.com/Moli-X/Resources/main/Loon/Update.list
+    policy: REJECT
+    disabled: false
+# 查 IP 的站点强制走「国外手动」，用来确认当前代理出口
+- domain:
+    name: 域名检测
+    match: myip.ipip.net
+    policy: 国外手动
+    disabled: false
+# ⚠️ 已禁用；引用的策略组「网易云」不存在，启用前需要先新建该组
+- rule_set:
+    name: 网易云
+    match: https://rule.kelee.one/Loon/NetEaseMusic.lsr
+    policy: 网易云
+    disabled: true
+# 广告：AWAvenue 规则 → 猎杀广告
+- rule_set:
+    match: https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Egern/Rules/Ads_AWAvenue.yaml
+    policy: 猎杀广告
+    disabled: false
+# 广告：adrules → 猎杀广告
+- rule_set:
+    match: https://adrules.top/adrules.list
+    policy: 猎杀广告
+    disabled: false
+# 广告：blackmatrix7 Advertising（已禁用）
+- rule_set:
+    name: Advertising
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Advertising/Advertising.list
+    policy: 猎杀广告
+    disabled: true
+# 本地规则集「强制直连」→ 直连（规则集在 App 内自建，不在本文件）
+- rule_set:
+    match: 强制直连
+    policy: 中国
+    disabled: false
+# 本地规则集「强制代理」→ 美国（规则集在 App 内自建）
+- rule_set:
+    match: 强制代理
+    policy: 美国
+    disabled: false
+# 本地规则集「emby」→ Emby 组（规则集在 App 内自建）
+- rule_set:
+    match: emby
+    policy: Emby
+    disabled: false
+# ---- 应用分流：国内外 App 规则集 → 各自的策略组（组内再选地区或直连）----
+# Telegram → 策略组「Telegram」
+- rule_set:
+    name: Telegram
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Telegram/Telegram.list
+    policy: Telegram
+    disabled: false
+# Speedtest → 策略组「Speedtest」
+- rule_set:
+    name: Speedtest
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Speedtest/Speedtest.list
+    policy: Speedtest
+    disabled: false
+# YouTube → 策略组「YouTube」
+- rule_set:
+    name: YouTube
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/YouTube/YouTube.list
+    policy: YouTube
+    disabled: false
+# Google → 策略组「Google」
+- rule_set:
+    name: Google
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Google/Google.list
+    policy: Google
+    disabled: false
+# Spotify → 策略组「Spotify」
+- rule_set:
+    name: Spotify
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Spotify/Spotify.list
+    policy: Spotify
+    disabled: false
+# Global-AI(ddgksf2013 AI 规则) → 策略组「Global-AI」
+- rule_set:
+    name: Global-AI
+    match: https://ddgksf2013.top/filter/Ai.yaml
+    policy: Global-AI
+    disabled: false
+# Instagram → 策略组「Instagram」
+- rule_set:
+    name: Instagram
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Instagram/Instagram.list
+    policy: Instagram
+    disabled: false
+# Twitter → 策略组「Twitter」
+- rule_set:
+    name: Twitter
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Twitter/Twitter.list
+    policy: Twitter
+    disabled: false
+# GitHub → 策略组「GitHub」
+- rule_set:
+    name: GitHub
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/GitHub/GitHub.list
+    policy: GitHub
+    disabled: false
+# Microsoft → 策略组「Microsoft」
+- rule_set:
+    name: Microsoft
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Microsoft/Microsoft.list
+    policy: Microsoft
+    disabled: false
+# TestFlight → 策略组「TestFlight」
+- rule_set:
+    name: TestFlight
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/TestFlight/TestFlight.list
+    policy: TestFlight
+    disabled: false
+# Apple(国内可达部分) → 策略组「Apple」
+- rule_set:
+    name: Apple
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Apple/Apple_All_No_Resolve.list
+    policy: Apple
+    disabled: false
+# 微信 → 策略组「微信」
+- rule_set:
+    name: WeChat
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/WeChat/WeChat.list
+    policy: 微信
+    disabled: false
+# 抖音 → 策略组「抖音」
+- rule_set:
+    name: DouYin
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/DouYin/DouYin.list
+    policy: 抖音
+    disabled: false
+# TikTok → 策略组「TikTok」
+- rule_set:
+    name: TikTok
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/TikTok/TikTok.list
+    policy: TikTok
+    disabled: false
+# B站 → 策略组「BiliBili」
+- rule_set:
+    name: BiliBili
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/BiliBili/BiliBili.list
+    policy: BiliBili
+    disabled: false
+# 小米 → 策略组「小米」
+- rule_set:
+    name: 小米
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/XiaoMi/XiaoMi.list
+    policy: 小米
+    disabled: false
+# 酷狗酷我 → 策略组「QQ音乐」
+- rule_set:
+    name: 酷狗酷我
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/KugouKuwo/KugouKuwo.list
+    policy: QQ音乐
+    disabled: false
+# 腾讯(QQ) → 策略组「QQ」
+- rule_set:
+    name: Tencent
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Tencent/Tencent_All_No_Resolve.list
+    policy: QQ
+    disabled: false
+# 京东 → 策略组「京东」
+- rule_set:
+    name: 京东
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/JingDong/JingDong.list
+    policy: 京东
+    disabled: false
+# 网易 → 策略组「网易」
+- rule_set:
+    name: 网易
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/NetEase/NetEase.list
+    policy: 网易
+    disabled: false
+# 高德 → 策略组「高德」
+- rule_set:
+    name: 高德
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/GaoDe/GaoDe.list
+    policy: 高德
+    disabled: false
+# 百度 → 策略组「百度」
+- rule_set:
+    name: 百度
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Baidu/Baidu.list
+    policy: 百度
+    disabled: false
+# 阿里巴巴 → 策略组「阿里巴巴」
+- rule_set:
+    name: Alibaba
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Alibaba/Alibaba_All_No_Resolve.list
+    policy: 阿里巴巴
+    disabled: false
+# 拼多多 → 策略组「拼多多」
+- rule_set:
+    name: 拼多多
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Pinduoduo/Pinduoduo.list
+    policy: 拼多多
+    disabled: false
+# 中国移动 → 策略组「中国移动」
+- rule_set:
+    name: 中国移动
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/ChinaMobile/ChinaMobile.list
+    policy: 中国移动
+    disabled: false
+# 中国电信 → 策略组「中国电信」
+- rule_set:
+    name: 中国电信
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/ChinaTelecom/ChinaTelecom.list
+    policy: 中国电信
+    disabled: false
+# .cn 后缀 → 直连
+- domain_suffix:
+    match: cn
+    policy: 中国
+    disabled: false
+# ChinaMax 国内域名/IP 集合 → 直连
+- rule_set:
+    name: China
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/ChinaMax/ChinaMax_All_No_Resolve.list
+    policy: 中国
+    disabled: false
+# Global 国外域名集合 → 国外
+- rule_set:
+    name: Global
+    match: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Global/Global_All_No_Resolve.list
+    policy: 国外
+    disabled: false
+# GeoIP 为 CN → 直连。移到 Global 之后、default 之前：只有前面所有规则都没命中的冷门域名才会解析一次再按 IP 归属判断；
+# no_resolve 保持 false（设为 true 则只匹配本身就是 IP 的目标，域名流量几乎匹配不到）
+- geoip:
+    name: GeoIP-CN
+    match: CN
+    policy: 中国
+    no_resolve: false
+    disabled: false
+# 兜底规则（漏网之鱼）→ 国外
+- default:
+    name: 漏网之鱼
+    policy: 国外
+# ----------------------------------------------------------------------
+# 脚本
+# ----------------------------------------------------------------------
+scriptings:
+# 网络诊断雷达（generic：小组件/手动运行的脚本）
+- generic:
+    name: 网络诊断雷达
+    script_url: https://raw.githubusercontent.com/lylywayr/NetWork-Module/refs/heads/main/Egern/网络诊断雷达/网络诊断雷达.js
+# 途虎养车签到（已禁用，定时 07:17）
+- schedule:
+    name: 途虎养车
+    cron: 17 7 * * *
+    script_url: https://raw.githubusercontent.com/Sliverkiss/GoodNight/master/Script/tuhu.js
+    timeout: 300
+    disabled: true
+# 途虎 App 响应脚本（已禁用；本文件 mitm 未配 hostnames，需模块/配置提供 api.tuhu.cn）
+- http_response:
+    name: 途虎
+    match: https:\/\/api\.tuhu\.cn\/User\/GetInternalCenterInfo
+    script_url: https://raw.githubusercontent.com/Sliverkiss/GoodNight/master/Script/tuhu.js
+    body_required: false
+    binary_body: false
+    disabled: true
+# ----------------------------------------------------------------------
+# MITM：解密 HTTPS 供模块改写/脚本使用。本文件没有写 hostnames，
+# 解密哪些域名由各个模块自带的 mitm 配置合并而来
+# ----------------------------------------------------------------------
+mitm:
+  # 🔒 已脱敏：原文件里是 MITM 根证书私钥(p12)的 base64，请粘贴你自己的（不要上传到公开仓库）
+  ca_p12: "REDACTED_PASTE_YOUR_OWN_CA_P12_BASE64"
+  # 🔒 已脱敏：p12 的口令
+  ca_passphrase: "REDACTED"
+# ----------------------------------------------------------------------
+# 模块（共 69 个，启用 61 个）。用途按名称/来源推断，不确定处已注明
+# ⚠️ 启用的第三方模块能看到被 MITM 解密的流量，只保留信得过的来源
+# ----------------------------------------------------------------------
+modules:
+# Spotify 去广告/精简（Loon 插件，已禁用，改用下方 app2smile / DualSubs）
+- url: https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Plugins/Spotify.lpx
+  compat_arguments:
+    spot_remote_config: 'false'
+    hide_discovery_feed: 'true'
+    hide_membership_info: 'true'
+    hide_ai_dj: 'true'
+  enabled: false
+# DDM 解锁（按文件名推断，来源 Sliverkiss）
+- url: https://raw.githubusercontent.com/Sliverkiss/egern/main/modules/ddm-unlocks.yaml
+  enabled: true
+# GeoLoc 定位伪装（已禁用；参数 SNS=新加坡手动）
+- url: https://github.com/ConnersHua/RuleGo/raw/refs/heads/master/Surge/Module/GeoLoc.sgmodule
+  compat_arguments:
+    SNS: 新加坡手动
+  enabled: false
+# 重定向类模块（按名称推断）⚠️ 扩展名 .lpx 为 Loon 插件格式
+- url: https://raw.githubusercontent.com/ios151/Rewrite/main/YuRedirect.lpx
+  enabled: true
+# Trakt 简体中文 / 增强
+- name: Trakt 增强
+  url: https://raw.githubusercontent.com/DemoJameson/Proxy.Modules/main/trakt_simplified_chinese/trakt_simplified_chinese.plugin
+  compat_arguments:
+    fakeVipEnabled: 'true'
+    posterImageMode: 原片语言
+    historyEpisodesMergedByShow: 'false'
+    translationEngine: 谷歌翻译
+    characterTranslationEnabled: 'true'
+    forwardButtonOrder: '1'
+    infuseButtonOrder: '1'
+    rexButtonOrder: '1'
+    tamperAppAuthorizationEnabled: 'true'
+    debugMode: 关闭
+  enabled: true
+# Zaker 去广告（经 Script Hub 转换，依赖 Script Hub 模块启用）
+- url: http://script.hub/file/_start_/https://ddgksf2013.top/rewrite/ZakerAds.conf/_end_/ZakerAds.sgmodule?type=qx-rewrite&n=Zaker%E5%8E%BB%E5%B9%BF%E5%91%8A%40ddgksf2013+%E5%8E%BB%E5%BC%80%E5%B1%8F&headers=User-Agent:surge&del=true&jqEnabled=true&target=surge-module&category=ddgksf2013
+  enabled: true
+# iRingo 天气（固定 v4.0.0-beta4；下一条 latest 版已禁用，二选一）
+- url: https://github.com/NSRingo/WeatherKit/releases/download/v4.0.0-beta4/iRingo.WeatherKit.yaml
+  compat_arguments:
+    AirQuality.Calculate.Algorithm: UBA
+    LogLevel: OFF
+  enabled: true
+# iRingo 天气 latest 版（已禁用）
+- url: https://github.com/NSRingo/WeatherKit/releases/latest/download/iRingo.WeatherKit.yaml
+  compat_arguments:
+    AirQuality.Calculate.Algorithm: UBA
+    LogLevel: OFF
+  enabled: false
+# PingMe 签到/抓取
+- url: https://github.com/158212892/QuantumultXMark/raw/refs/heads/main/My/Egern/modules/PingMe.yaml
+  compat_arguments:
+    CAPTURE_ENABLED: 'true'
+    CRON_TASK: 18 8,20 * * *
+  enabled: true
+# TestFlight 相关（已禁用）
+- url: https://raw.githubusercontent.com/IBL3ND/module/refs/heads/main/TestFlight.yaml
+  enabled: false
+# 酷狗 VIP（Loon 插件）
+- url: https://raw.githubusercontent.com/chmg2025/script/refs/heads/main/kugouvip.lpx
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/kugou(1).png
+# CAD 看图类 App 模块
+- url: https://raw.githubusercontent.com/ios151/Rewrite/refs/heads/main/CADReader.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Apple_News.png
+# WeTalk
+- url: https://raw.githubusercontent.com/158212892/QuantumultXMark/refs/heads/main/My/Egern/modules/WeTalk.yml
+  env:
+    CAPTURE_ENABLED: 'false'
+  enabled: true
+# 百度去广告
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/百度去广告.Ipx
+  enabled: true
+# Telegram 客户端模块（CLIENT=Nagram）
+- url: https://raw.githubusercontent.com/IBL3ND/module/refs/heads/main/Telegram.yaml
+  env:
+    CLIENT: Nagram
+  enabled: true
+# 中国移动 App 去广告/界面精简
+- url: https://loon.103516.xyz/Plugin/ChinaMobile.lpx
+  compat_arguments:
+    HomeBasicClean: 'true'
+    HideTopFamily: 'true'
+    HideTopAge: 'false'
+    HideTopPhone: 'true'
+    HideTopNearby: 'true'
+    HideTopAI: 'true'
+    HideTopEnterprise: 'true'
+    MineClean: 'true'
+    HideMyCheckIn: 'true'
+    HideMyMarketing: 'true'
+    HideMyServices: 'true'
+    HideMyFamilyCube: 'true'
+    HideMyDevicesCube: 'true'
+    HideMyMiniProgram: 'true'
+    HideMyDigitalHuman: 'true'
+    HideMySelections: 'true'
+    HideMyGroup: 'true'
+    HideMyRingtone: 'true'
+    HideMyCloudDrive: 'true'
+    HideMyToolbox: 'true'
+    HideMyLifeServices: 'true'
+    BottomClean: 'true'
+    SearchPageClean: 'true'
+    CommunicationAdClean: 'true'
+    ServicePageClean: 'true'
+    CMCC_Cookie: 'false'
+  enabled: true
+# 来源不明的综合模块，建议确认用途后再保留
+- url: https://one-api.zzxu.de/one/one.sgmodule
+  enabled: true
+# Instagram 相关（播放器名称参数=SenPlayer）
+- url: https://raw.githubusercontent.com/ios151/Rewrite/refs/heads/main/ins.sgmodule
+  compat_arguments:
+    播放器名称: SenPlayer
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/fan.png
+# 螃蟹抓包解锁
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/螃蟹抓包解锁.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/PostBox_1.png
+# B站 去广告/增强（kokoryh Sparkle）
+- url: https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/release/surge/module/bilibili.sgmodule
+  compat_arguments:
+    创作中心: '0'
+    过滤置顶评论广告: '0'
+    空降助手策略: 香港
+    日志等级: '5'
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/bilibili_3.png
+# 中油好客e站
+- url: https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/partZ/ZhongYouHaoKeEStation.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/Orz-3/face/master/CN.png
+# GPS 工具箱
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/GPS工具箱.module
+  enabled: true
+# 波点音乐
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/波点音乐.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/bodianyinyue.png
+# 喜马拉雅去广告 ⚠️ 扩展名是大写 I 的「.Ipx」
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/喜马拉雅去广告.Ipx
+  enabled: true
+# 喜马拉雅
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/喜马拉雅.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/ximalaya.png
+# Google 相关（Loon 插件）
+- url: https://loon.103516.xyz/Plugin/Google.lpx
+  enabled: true
+# Google 搜索重定向（已禁用）
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/Google搜索重定向.beta.sgmodule
+  enabled: false
+# B站 修改版（ClydeTime）⚠️ B站模块重叠
+- url: https://raw.githubusercontent.com/ClydeTime/BiliBili/main/modules/BiliBili.Modified.sgmodule
+  enabled: true
+# Script Hub（Egern 版）⚠️ 与后面的 script-hub.surge 重复，保留一个即可
+- url: https://ddgksf2013.top/module/ScriptHub.Egern.sgmodule
+  enabled: true
+# 网易云去广告 ⚠️ 与 wyy-surge 重叠
+- url: https://raw.githubusercontent.com/ios151/NeteasemusicAd/main/wyy.lpx
+  compat_arguments:
+    FX: 'false'
+    MY: 'true'
+    DT: 'false'
+    GZ: 'true'
+    SOU: 'true'
+    XD: 'true'
+    BK: 'true'
+    TS: 'true'
+    HDTAB: 'false'
+    PRGG: 'false'
+    PRDRD: 'false'
+    PRSCVPT: 'false'
+    PRST: 'false'
+    HMPR: 'false'
+    PRRR: 'true'
+    PRRK: 'false'
+    PRMST: 'false'
+    PRCN: 'true'
+    PRPRS: 'true'
+    PRRSS: 'true'
+    LogLevel: info
+    YY: 'false'
+  enabled: true
+# 网易云 headers 处理 ⚠️ 与 wyy.lpx 重叠
+- url: https://raw.githubusercontent.com/anyehttp/quantumult-x/main/headers/wyy-surge.sgmodule
+  enabled: true
+# missav 网页净化
+- name: missav网页净化
+  url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/missav.module
+  enabled: true
+  icon: https://iili.io/KtHNDFe.png
+# 夸克扫描王去广告
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/夸克扫描王去广告.beta.sgmodule
+  enabled: true
+# 夸克去广告
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/夸克去广告.beta.sgmodule
+  enabled: true
+# 微信小程序去广告 ⚠️ 与 wechatad 重叠
+- name: 微信小程序去广告
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/WeChatMiniAds.yaml
+  enabled: true
+# 微信去广告 ⚠️ 与上一个重叠
+- url: https://yfamilys.com/module/wechatad.module
+  enabled: true
+# 百度地图去广告
+- name: 百度地图去广告
+  url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/百度地图.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/tengxunditu.png
+# iRingo 地图
+- url: https://github.com/NSRingo/Maps/releases/latest/download/iRingo.Maps.sgmodule
+  enabled: true
+# B站 Enhanced ⚠️ 仓库组织名写的是「Biliverse」，常见项目是「BiliUniverse」，请确认链接有效；与其他 B站模块重叠
+- url: https://github.com/Biliverse/Enhanced/releases/latest/download/Biliverse.Enhanced.plugin
+  compat_arguments:
+    Home.Switch: 'true'
+    Home.Tab_default: '2037'
+    Home.Top_left: mine
+    Region.Switch: 'true'
+    Mine.Switch: 'true'
+    Mine.iPad.Switch: 'true'
+    Storage: PersistentStore
+    LogLevel: WARN
+  enabled: true
+# B站 ADBlock（BiliUniverse）⚠️ B站模块重叠
+- url: https://github.com/BiliUniverse/ADBlock/releases/latest/download/BiliBili.ADBlock.sgmodule
+  compat_arguments:
+    Feed.Activity: 'true'
+    Feed.Vertical: 'true'
+    LogLevel: OFF
+  enabled: true
+# 哔哩哔哩 ⚠️ B站模块重叠
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/哔哩哔哩.module
+  enabled: true
+# DualSubs 双语字幕：微软翻译附加
+- url: https://github.com/DualSubs/AddOn/releases/latest/download/DualSubs.AddOn.MicrosoftTranslate.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Microsoft.png
+# YouTube 增强（Maasea，已禁用）
+- url: https://github.com/Maasea/sgmodule/raw/master/YouTube.Enhance.sgmodule
+  compat_arguments:
+    屏蔽Shorts按钮: 'true'
+  enabled: false
+  icon: https://iili.io/KQ67Yxa.png
+# YouTube 增强（Egern 版）⚠️ 与 DualSubs.YouTube 同时改 YouTube 响应，注意冲突
+- url: https://raw.githubusercontent.com/IBL3ND/module/refs/heads/main/Egern-YouTube.yaml
+  compat_arguments:
+    屏蔽Shorts按钮: 'true'
+    blockUpload: 'true'
+    blockShorts: 'true'
+    autoHd: 'true'
+    blockGames: 'true'
+    blockVerticalLive: 'true'
+    jumpAhead: 'true'
+    blockStore: 'true'
+    nativeDownload: 'true'
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/YouTube.png
+# DualSubs YouTube 双语字幕
+- url: https://github.com/DualSubs/YouTube/releases/latest/download/DualSubs.YouTube.sgmodule
+  compat_arguments:
+    Type: Translate
+    Position: Reverse
+    Vendor: Microsoft
+    ShowOnly: 'true'
+    LogLevel: OFF
+  enabled: true
+# 高德地图去广告（经 Script Hub）
+- url: http://script.hub/file/_start_/https://raw.githubusercontent.com/ddgksf2013/Rewrite/master/AdBlock/AmapAds.conf/_end_/AmapAds.sgmodule?type=qx-rewrite&n=%E9%AB%98%E5%BE%B7%E5%9C%B0%E5%9B%BE%E5%8E%BB%E5%B9%BF%E5%91%8A%40ddgksf2013+%E5%BA%94%E7%94%A8%E5%87%80%E5%8C%96&headers=User-Agent:surge&del=true&jqEnabled=true&target=surge-module&category=ddgksf2013
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/tengxunditu.png
+# 菜鸟去广告
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/%E8%8F%9C%E9%B8%9F%E5%8E%BB%E5%B9%BF%E5%91%8A.beta.sgmodule
+  enabled: true
+# 京东去广告 ⚠️ 扩展名是大写 I 的「.Ipx」
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/京东去广告.Ipx
+  compat_arguments:
+    Manmanbuy-Cookie: 'true'
+    JDPrice-TitleEmbed: 'false'
+    JDPrice-DetailNotify: 'false'
+    JDPrice-DetailEmbed-Table: 'true'
+    JDPrice-DetailEmbed-Line: 'false'
+  enabled: true
+# 闲鱼
+- url: https://loon.103516.xyz/Plugin/Goofish.lpx
+  enabled: true
+# 淘宝去广告 ⚠️ 扩展名是大写 I 的「.Ipx」
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/淘宝去广告.Ipx
+  enabled: true
+# 拼多多去广告
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/%E6%8B%BC%E5%A4%9A%E5%A4%9A%E5%8E%BB%E5%B9%BF%E5%91%8A.beta.sgmodule
+  enabled: true
+# DualSubs Spotify 双语歌词 ⚠️ 与 app2smile spotify 同时启用，注意冲突
+- url: https://github.com/DualSubs/Spotify/releases/latest/download/DualSubs.Spotify.sgmodule
+  compat_arguments:
+    Vendor: Microsoft
+    LogLevel: OFF
+  enabled: true
+# Spotify（app2smile）
+- url: https://raw.githubusercontent.com/app2smile/rules/master/module/spotify.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Spotify.png
+# 网易新闻去广告 ⚠️ 扩展名是大写 I 的「.Ipx」
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/网易新闻.Ipx
+  enabled: true
+# 建工计算器
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/建工计算器.module
+  enabled: true
+# limbopro 通用去广告
+- url: https://limbopro.com/Adblock4limbo.sgmodule
+  enabled: true
+# 墨鱼去开屏（经 Script Hub）
+- url: http://script.hub/file/_start_/https://ddgksf2013.top/rewrite/StartUpAds.conf/_end_/StartUpAds.sgmodule?type=qx-rewrite&n=%E5%A2%A8%E9%B1%BC%E5%8E%BB%E5%BC%80%E5%B1%8F2.0%E5%8E%BB%E5%B9%BF%E5%91%8A%40ddgksf2013+%E5%B7%B2%E6%8A%93%E5%8C%85400%E4%BD%99%E5%BA%94%E7%94%A8%E5%8E%BB%E5%BC%80%E5%B1%8F&headers=User-Agent:surge&del=true&jqEnabled=true&target=surge-module&category=ddgksf2013
+  enabled: true
+# Sub-Store（已禁用）
+- url: https://raw.githubusercontent.com/sub-store-org/Sub-Store/master/config/Surge.sgmodule
+  enabled: false
+# Script Hub 官方模块 ⚠️ 与 ScriptHub.Egern 重复
+- url: https://raw.githubusercontent.com/Script-Hub-Org/Script-Hub/main/modules/script-hub.surge.sgmodule
+  enabled: true
+# BoxJs
+- url: https://github.com/chavyleung/scripts/raw/master/box/rewrite/boxjs.rewrite.surge.sgmodule
+  enabled: true
+# 订阅流量小组件
+- name: 订阅流量
+  url: https://raw.githubusercontent.com/zhaohantao1360-hash/Hark/main/sub-traffic-hark-v2.yaml
+  enabled: true
+# 南方电网小组件
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/南方电网小组件.yaml
+  compat_arguments:
+    csgCapture: 'true'
+  enabled: true
+# 中国移动 iOS 小组件（已禁用）
+- name: 中国移动 iOS
+  url: https://raw.githubusercontent.com/zhaohantao1360-hash/Hark/main/china-mobile-hark-ios.yaml
+  enabled: false
+# 中国移动 dash 小组件
+- url: https://cdn.jsdelivr.net/gh/zhaohantao1360-hash/Hark@main/china-mobile-hark-dash.yaml
+  enabled: true
+# 油价小组件
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/GasPrice-hark.yaml
+  enabled: true
+# 股市小组件
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/股市小组件.yaml
+  env:
+    KLINE_PERIOD: 5分钟
+  enabled: true
+# 贵金属期货小组件
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/贵金属期货.yaml
+  env:
+    INDEXES: 113.aum,113.agm,101.GC00Y
+    KLINE_PERIOD: 日K
+  enabled: true
+# 中国电信小组件
+- url: https://raw.githubusercontent.com/Aswoth/Egern--Widget/main/yaml/ChinaTelecom-CMGlass.yaml
+  compat_arguments:
+    ctShowGeneralFlow: 'true'
+    ctShowDirectionalFlow: 'false'
+    ctShowUsedFlow: 'true'
+    ctShowUsedVoice: 'true'
+    ctLayout: dash
+    ctWidgetStyle: classic
+  enabled: true
