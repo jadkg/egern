@@ -1,0 +1,43 @@
+name: "网络诊断雷达（Egern 版）"
+description: "出口 IP 纯净度、延迟、流媒体与 AI 服务可用性检测。支持指定策略组检测，带服务图标；适配 Egern 的规则模式"
+author: "路小雨（原作）/ Egern 适配"
+icon: "waveform.path.ecg"
+homepage: "https://github.com/jadkg/egern"
+
+env_schema:
+  POLICY:
+    name: "检测所用策略组 / 节点"
+    description: "填写 Egern 里已有的策略组或节点名称，所有检测请求都会走它；留空则按当前规则分流（规则模式）。填 DIRECT 可测直连"
+    default_value: ""
+  MODE_NAME:
+    name: "右上角模式标签"
+    description: "仅用于显示（脚本读不到 Egern 当前出站模式）。留空自动：未指定策略组显示「规则模式」，指定了显示「指定策略」"
+    options:
+      - "规则模式"
+      - "全局代理"
+      - "直连模式"
+      - "指定策略"
+  REFRESH_MIN:
+    name: "刷新间隔（分钟）"
+    description: "系统会参考此值安排刷新，实际频率由 iOS 决定"
+    default_value: "10"
+    options:
+      - "5"
+      - "10"
+      - "15"
+      - "30"
+  MUSE_URL:
+    name: "Muse 检测地址（可选）"
+    description: "默认 https://muse.ai/ ；如果你用的是别的入口，可以改成对应地址"
+    default_value: ""
+
+scriptings:
+  - generic:
+      name: "net-radar-egern"
+      script_url: "https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-egern.js"
+      update_interval: 3600
+      timeout: 30
+
+widgets:
+  - name: "网络诊断雷达"
+    script_name: "net-radar-egern"
