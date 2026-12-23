@@ -23,9 +23,33 @@
  *  REFRESH_MIN  刷新间隔（分钟），默认 10
  */
 
-const BG = '#23232B', CARD = '#2E2E38', SUB = '#3A3A46', FG = '#F2F2F7', DIM = '#9A9AA8';
-const BLUE = '#5E9BFF', GREEN = '#3DDC84', RED = '#FF5A5A', PURPLE = '#B18CFF', AMBER = '#FFB340';
-const OFF = '#4A4A58';
+// 配色：每项是 [日间, 夜间]。THEME=自动 时用 {light, dark} 自适应，跟随系统外观；也可强制日间 / 夜间
+const PALETTE = {
+  BG: ['#F2F2F7', '#23232B'],
+  CARD: ['#FFFFFF', '#2E2E38'],
+  SUB: ['#F2F2F7', '#3A3A46'],
+  FG: ['#1C1C1E', '#F2F2F7'],
+  DIM: ['#6E6E73', '#9A9AA8'],
+  BLUE: ['#2F6FEB', '#5E9BFF'],
+  GREEN: ['#1FA85A', '#3DDC84'],
+  RED: ['#E5383B', '#FF5A5A'],
+  PURPLE: ['#7B54D6', '#B18CFF'],
+  AMBER: ['#E08A00', '#FFB340'],
+  OFF: ['#D1D1D6', '#4A4A58'],
+  OFF_ICON: ['#FFFFFF', '#8E8E9A'],
+  EDGE: ['#00000014', '#FFFFFF22']
+};
+let BG, CARD, SUB, FG, DIM, BLUE, GREEN, RED, PURPLE, AMBER, OFF, OFF_ICON, EDGE;
+function applyTheme(mode) {
+  const pick = function (pair) {
+    return mode === '日间' ? pair[0] : mode === '夜间' ? pair[1] : { light: pair[0], dark: pair[1] };
+  };
+  const P = {};
+  Object.keys(PALETTE).forEach(function (k) { P[k] = pick(PALETTE[k]); });
+  BG = P.BG; CARD = P.CARD; SUB = P.SUB; FG = P.FG; DIM = P.DIM; BLUE = P.BLUE; GREEN = P.GREEN;
+  RED = P.RED; PURPLE = P.PURPLE; AMBER = P.AMBER; OFF = P.OFF; OFF_ICON = P.OFF_ICON; EDGE = P.EDGE;
+}
+applyTheme('自动');
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 function F(s, w) { return w ? { size: s, weight: w } : { size: s }; }
@@ -58,17 +82,17 @@ function flag(cc) {
 // IP 纯净度仪表（点阵半圆）
 function gauge(score) {
   const pct = Math.max(0, Math.min(100, score)) / 100;
-  const gc = score >= 80 ? '#3DDC84' : score >= 50 ? '#FFB340' : '#FF5A5A';
+  const gc = score >= 80 ? '#2FBF71' : score >= 50 ? '#F5A524' : '#F04438';
   let dots = '';
   for (let i = 0; i <= 20; i++) {
     const a = Math.PI - (i / 20) * Math.PI;
     const x = (42 + 36 * Math.cos(a)).toFixed(1);
     const y = (40 - 36 * Math.sin(a)).toFixed(1);
-    dots += "<circle cx='" + x + "' cy='" + y + "' r='2.2' fill='" + (i / 20 <= pct ? gc : '#4A4A58') + "'/>";
+    dots += "<circle cx='" + x + "' cy='" + y + "' r='2.2' fill='" + (i / 20 <= pct ? gc + "'" : '#8E8E93\' fill-opacity=\'0.35\'') + "/>";
   }
   const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 52'>" + dots +
     "<text x='42' y='38' text-anchor='middle' font-size='19' font-weight='700' fill='" + gc + "'>" + score + '</text>' +
-    "<text x='42' y='50' text-anchor='middle' font-size='8' fill='#9A9AA8'>IP 纯净度</text></svg>";
+    "<text x='42' y='50' text-anchor='middle' font-size='8' fill='#8E8E93'>IP 纯净度</text></svg>";
   return { type: 'image', src: 'data:image/svg+xml,' + svg, width: 70, height: 43 };
 }
 
@@ -224,8 +248,8 @@ function tile(item, r, size) {
   return {
     type: 'stack', direction: 'row', alignItems: 'center', width: size, height: size,
     borderRadius: Math.round(size * 0.32), backgroundColor: on ? item.color : OFF,
-    borderWidth: 0.5, borderColor: '#FFFFFF22',
-    children: [sp(), icon(item.sym, Math.round(size * 0.56), on ? '#FFFFFF' : '#8E8E9A'), sp()]
+    borderWidth: 0.5, borderColor: EDGE,
+    children: [sp(), icon(item.sym, Math.round(size * 0.56), on ? '#FFFFFF' : OFF_ICON), sp()]
   };
 }
 
@@ -258,6 +282,7 @@ function stat(ic, icColor, label, value) {
 export default async function (ctx) {
   const env = ctx.env || {};
   POLICY = (env.POLICY || '').trim();
+  applyTheme((env.THEME || '').trim());
   const modeName = (env.MODE_NAME || '').trim() || (POLICY ? '指定策略' : '规则模式');
   const groupLabel = POLICY || '规则分流';
   const refreshMin = Math.max(1, Number(env.REFRESH_MIN) || 10);

@@ -1,5 +1,5 @@
 name: "网络诊断雷达（Egern 版）"
-description: "出口 IP 纯净度、延迟、流媒体与 AI 服务可用性检测。支持指定策略组检测，带服务图标；适配 Egern 的规则模式"
+description: "出口 IP 纯净度、延迟、流媒体与 AI 服务可用性检测。支持指定策略组检测，带服务图标；适配 Egern 的规则模式，支持日间 / 夜间外观"
 author: "路小雨（原作）/ Egern 适配"
 icon: "waveform.path.ecg"
 homepage: "https://github.com/jadkg/egern"
@@ -17,6 +17,14 @@ env_schema:
       - "全局代理"
       - "直连模式"
       - "指定策略"
+  THEME:
+    name: "外观"
+    description: "自动 = 跟随系统日间 / 夜间模式；也可固定为日间或夜间"
+    default_value: "自动"
+    options:
+      - "自动"
+      - "日间"
+      - "夜间"
   REFRESH_MIN:
     name: "刷新间隔（分钟）"
     description: "系统会参考此值安排刷新，实际频率由 iOS 决定"
