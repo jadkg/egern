@@ -17,6 +17,11 @@
  *  • 去掉原来的占位内容（"Key · 检测"、"DNS · A — AAAA —"），改成可点击的 IP 检测入口和 ASN
  *  • 补全 小 / 中 尺寸与锁屏小组件布局
  *
+ * 延迟走势（新增）：
+ *  同一个文件按「脚本名」分发——名字含 trend 的是走势小组件；cron 触发的是后台采样。
+ *  采样对象：YouTube / Google / GitHub / Claude，每次记录 延迟(小请求往返) 与 Web(首页 HEAD) 两个数。
+ *  Egern 脚本测不了 TCP 握手，所以这里的「延迟」是 HTTP 往返，数值比 TCP 偏大，看趋势即可。
+ *
  * 环境变量：
  *  POLICY       策略组或节点名；留空=按规则分流；填 DIRECT 可测直连
  *  MODE_NAME    右上角标签（仅显示），留空自动：未指定策略=规则模式，指定了=指定策略
@@ -93,7 +98,7 @@ function gauge(score) {
   const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 52'>" + dots +
     "<text x='42' y='38' text-anchor='middle' font-size='19' font-weight='700' fill='" + gc + "'>" + score + '</text>' +
     "<text x='42' y='50' text-anchor='middle' font-size='8' fill='#8E8E93'>IP 纯净度</text></svg>";
-  return { type: 'image', src: 'data:image/svg+xml,' + svg, width: 70, height: 43 };
+  return { type: 'image', src: 'data:image/svg+xml,' + encodeURIComponent(svg), width: 70, height: 43 };
 }
 
 // ---------------------------------------------------------------------------
@@ -279,7 +284,7 @@ function stat(ic, icColor, label, value) {
   return col([row([icon(ic, 9, icColor), T(label, F(9), DIM)], { gap: 2 }), T(value, F(12, 'bold'), FG)], { gap: 1, flex: 1 });
 }
 
-export default async function (ctx) {
+async function radarWidget(ctx) {
   const env = ctx.env || {};
   POLICY = (env.POLICY || '').trim();
   applyTheme((env.THEME || '').trim());
@@ -409,4 +414,257 @@ export default async function (ctx) {
       col([T('IP 检测 ›', F(9), DIM), T(hhmm, F(11, 'bold'), PURPLE)], { gap: 1, flex: 1, url: 'https://ping0.cc/' })
     ], { gap: 4 })], { padding: [7, 10, 7, 10] })
   ] };
+}
+
+
+// ===========================================================================
+// 延迟走势：后台采样（cron）+ 小组件绘图
+// ===========================================================================
+const LINES = [
+  { key: 'yt', name: 'YouTube', color: '#FF5A5A', dash: '',        ping: 'https://www.youtube.com/generate_204',                    web: 'https://www.youtube.com/' },
+  { key: 'gg', name: 'Google',  color: '#4285F4', dash: '6,4',     ping: 'https://www.gstatic.com/generate_204',                    web: 'https://www.google.com/' },
+  { key: 'gh', name: 'GitHub',  color: '#9B7BFF', dash: '8,3,2,3', ping: 'https://github.githubassets.com/favicons/favicon.png',    web: 'https://github.com/' },
+  { key: 'cl', name: 'Claude',  color: '#E0794F', dash: '2,3',     ping: 'https://api.anthropic.com/',                              web: 'https://claude.ai/' }
+];
+const WIN = 24 * 3600 * 1000;
+const STORE_KEY = 'netradar.trend.v1';
+
+function loadSamples(ctx) {
+  try { return ctx.storage.getJSON(STORE_KEY) || []; } catch (_) { return []; }
+}
+
+// 任何 HTTP 响应都算「通」，只有抛异常（超时 / 连接失败）才记为失败
+async function timed(ctx, method, url, policy) {
+  const t0 = Date.now();
+  try {
+    const opt = { timeout: 5000, redirect: 'manual', headers: { 'User-Agent': UA } };
+    if (policy) opt.policy = policy;
+    await ctx.http[method](url, opt);
+    return Date.now() - t0;
+  } catch (e) { return null; }
+}
+
+async function sampleLines(ctx, env) {
+  const rs = await Promise.all(LINES.map(async function (l) {
+    const pol = (env['POLICY_' + l.key.toUpperCase()] || '').trim();
+    const ping = await timed(ctx, 'get', l.ping, pol);
+    const web = await timed(ctx, 'head', l.web, pol);
+    return [l.key, [ping, web]];
+  }));
+  const s = { t: Date.now() };
+  rs.forEach(function (r) { s[r[0]] = r[1]; });
+  const now = Date.now();
+  let arr = loadSamples(ctx);
+  arr.push(s);
+  arr = arr.filter(function (x) { return now - x.t <= WIN + 30 * 60000; }).slice(-200);
+  try { ctx.storage.setJSON(STORE_KEY, arr); } catch (_) {}
+  return arr;
+}
+
+function niceMax(v) {
+  const steps = [100, 200, 300, 400, 600, 800, 1000, 1500, 2000, 3000, 5000];
+  for (let i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i];
+  return Math.ceil(v / 1000) * 1000;
+}
+
+function lineStats(samples, key) {
+  const pings = samples.map(function (s) { return s[key] ? s[key][0] : null; });
+  const last = samples[samples.length - 1];
+  const cur = last && last[key] ? last[key] : [null, null];
+  const recent = pings.slice(-12).filter(function (v) { return v != null; });
+  let jitter = null;
+  if (recent.length >= 4) {
+    const m = recent.reduce(function (a, b) { return a + b; }, 0) / recent.length;
+    jitter = Math.round(Math.sqrt(recent.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / recent.length));
+  }
+  const last3 = pings.slice(-3);
+  return {
+    ping: cur[0], web: cur[1], jitter: jitter,
+    fails: last3.filter(function (v) { return v == null; }).length, n: last3.length,
+    at: last ? last.t : null
+  };
+}
+
+function hhmm2(t) { return t ? new Date(t).toTimeString().slice(0, 5) : '—'; }
+function msTxt(v) { return v == null ? '超时' : v + ' ms'; }
+function rgbOf(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return 'rgb(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ')';
+}
+
+// 折线图：横轴固定 24 小时，按时间戳定位；失败点和超过 50 分钟的空档会断开线
+function trendSvg(samples, w, h, maxY) {
+  const now = Date.now(), t0 = now - WIN;
+  const padT = 4, padB = 4, padL = 2, padR = 6;
+  const iw = w - padL - padR, ih = h - padT - padB;
+  const X = function (t) { return (padL + (t - t0) / WIN * iw).toFixed(1); };
+  const Y = function (v) { return (padT + (1 - Math.min(v, maxY) / maxY) * ih).toFixed(1); };
+  const g = "stroke='rgb(142,142,147)' stroke-opacity='0.28' stroke-width='1'";
+  let body = '';
+  [0, 0.5, 1].forEach(function (f) {
+    const y = (padT + f * ih).toFixed(1);
+    body += "<line x1='" + padL + "' x2='" + (w - padR) + "' y1='" + y + "' y2='" + y + "' " + g + '/>';
+  });
+  [0, 1 / 3, 2 / 3, 1].forEach(function (f) {
+    const x = (padL + f * iw).toFixed(1);
+    body += "<line x1='" + x + "' x2='" + x + "' y1='" + padT + "' y2='" + (padT + ih) + "' " + g + " stroke-dasharray='2,3'/>";
+  });
+  LINES.forEach(function (l) {
+    const col = rgbOf(l.color);
+    const pts = samples.filter(function (x) { return x.t >= t0; }).map(function (x) { return { t: x.t, v: x[l.key] ? x[l.key][0] : null }; });
+    const segs = [];
+    let seg = [];
+    pts.forEach(function (p) {
+      if (p.v == null) { if (seg.length) segs.push(seg); seg = []; return; }
+      if (seg.length && p.t - seg[seg.length - 1].t > 50 * 60000) { segs.push(seg); seg = []; }
+      seg.push(p);
+    });
+    if (seg.length) segs.push(seg);
+    segs.forEach(function (sg) {
+      if (sg.length >= 2) {
+        body += "<polyline points='" + sg.map(function (p) { return X(p.t) + ',' + Y(p.v); }).join(' ') + "' fill='none' stroke='" + col + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'" + (l.dash ? " stroke-dasharray='" + l.dash + "'" : '') + '/>';
+      } else {
+        body += "<circle cx='" + X(sg[0].t) + "' cy='" + Y(sg[0].v) + "' r='2.2' fill='" + col + "'/>";
+      }
+    });
+    const lastSeg = segs[segs.length - 1];
+    if (lastSeg) {
+      const lp = lastSeg[lastSeg.length - 1];
+      body += "<circle cx='" + X(lp.t) + "' cy='" + Y(lp.v) + "' r='3.2' fill='" + col + "'/>";
+    }
+  });
+  return { type: 'image', src: 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + w + ' ' + h + "'>" + body + '</svg>'), width: w, height: h };
+}
+
+function swatch(l, w) {
+  const col = rgbOf(l.color);
+  const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 6'><line x1='1.5' x2='20.5' y1='3' y2='3' stroke='" + col + "' stroke-width='2.2' stroke-linecap='round'" + (l.dash ? " stroke-dasharray='" + l.dash + "'" : '') + '/></svg>';
+  return { type: 'image', src: 'data:image/svg+xml,' + encodeURIComponent(svg), width: w || 20, height: 6 };
+}
+
+// 注意：固定宽度的 stack 会把内容居中，所以单元格内部都用 spacer 撑满再对齐
+function rc(text, w, color, weight) {
+  return { type: 'stack', direction: 'row', alignItems: 'center', width: w, children: [sp(), T(text, F(10, weight || 'medium'), color || FG, { minScale: 0.6 })] };
+}
+function lc(l, w) {
+  return { type: 'stack', direction: 'row', alignItems: 'center', gap: 4, width: w, children: [swatch(l, 18), T(l.name, F(10, 'semibold'), FG, { minScale: 0.6 }), sp()] };
+}
+
+function yLabels(maxY, h) {
+  const r = function (t) { return row([sp(), T(t, F(9), DIM, { minScale: 0.7 })]); };
+  return col([r(String(maxY)), sp(), r(String(maxY / 2)), sp(), r('0')], { width: 26, height: h, alignItems: 'start', gap: 0 });
+}
+
+function chartBlock(samples, w, h, maxY) {
+  return col([
+    row([yLabels(maxY, h), trendSvg(samples, w, h, maxY)], { gap: 4, alignItems: 'start' }),
+    row([T('−24h', F(9), DIM, { minScale: 1 }), sp(), T('−12h', F(9), DIM, { minScale: 1 }), sp(), T('现在', F(9), DIM, { minScale: 1 })], { padding: [0, 0, 0, 30] })
+  ], { gap: 2 });
+}
+
+async function trendWidget(ctx, env) {
+  applyTheme((env.THEME || '').trim());
+  const family = ctx.widgetFamily || 'systemLarge';
+  const sampleMin = Math.max(5, Number(env.SAMPLE_MIN) || 15);
+  const refreshAfter = new Date(Date.now() + sampleMin * 60000).toISOString();
+
+  // 后台 cron 正常时这里直接读；读不到 / 太旧（比如定时脚本没跑）就顺手采一次
+  let samples = loadSamples(ctx);
+  const lastS = samples[samples.length - 1];
+  if (!lastS || Date.now() - lastS.t > sampleMin * 60000 * 1.2) samples = await sampleLines(ctx, env);
+  const cut = Date.now() - WIN;
+  samples = samples.filter(function (x) { return x.t >= cut; });
+
+  const st = {};
+  LINES.forEach(function (l) { st[l.key] = lineStats(samples, l.key); });
+  let maxV = 50;
+  samples.forEach(function (s) { LINES.forEach(function (l) { const v = s[l.key] && s[l.key][0]; if (v != null && v > maxV) maxV = v; }); });
+  const maxY = niceMax(maxV);
+  const bg = { type: 'widget', backgroundColor: BG, refreshAfter: refreshAfter };
+  const head = row([
+    icon('chart.xyaxis.line', 15, BLUE), T('延迟走势', F(15, 'bold'), FG), T('自动 ' + sampleMin + 'm', F(10), DIM), sp(),
+    T(samples.length + ' 次采样', F(10), PURPLE)
+  ], { gap: 6 });
+
+  // ---------- 锁屏 ----------
+  if (family.indexOf('accessory') === 0) {
+    const v = function (k) { return st[k].ping == null ? '—' : String(st[k].ping); };
+    if (family === 'accessoryInline') return { type: 'widget', refreshAfter: refreshAfter, children: [T('YT ' + v('yt') + ' G ' + v('gg') + ' GH ' + v('gh') + ' C ' + v('cl'), F(12), null)] };
+    if (family === 'accessoryCircular') return { type: 'widget', refreshAfter: refreshAfter, padding: 4, children: [sp(), icon('chart.xyaxis.line', 12), T(v('gg'), F(14, 'bold'), null, { textAlign: 'center' }), T('Google', F(8), null, { textAlign: 'center', opacity: 0.7 }), sp()] };
+    return { type: 'widget', refreshAfter: refreshAfter, gap: 2, children: [
+      row([T('YouTube ' + v('yt'), F(11, 'semibold'), null), sp(), T('Google ' + v('gg'), F(11, 'semibold'), null)]),
+      row([T('GitHub ' + v('gh'), F(11, 'semibold'), null), sp(), T('Claude ' + v('cl'), F(11, 'semibold'), null)]),
+      T('延迟 ms · 24h 共 ' + samples.length + ' 次', F(10), null, { opacity: 0.7 })
+    ] };
+  }
+
+  // ---------- 小 ----------
+  if (family === 'systemSmall') {
+    return Object.assign(bg, { padding: 12, gap: 7, children: [
+      row([icon('chart.xyaxis.line', 13, BLUE), T('延迟', F(13, 'bold'), FG), sp(), T(hhmm2(lastS && lastS.t), F(10), PURPLE)], { gap: 5 })
+    ].concat(LINES.map(function (l) {
+      const x = st[l.key];
+      return row([swatch(l, 18), T(l.name, F(11, 'semibold'), FG, { minScale: 0.7 }), sp(), T(x.ping == null ? '超时' : x.ping + 'ms', F(11, 'bold'), latColor(x.ping == null ? 9999 : x.ping))], { gap: 5 });
+    })) });
+  }
+
+  // ---------- 中 ----------
+  if (family === 'systemMedium') {
+    return Object.assign(bg, { padding: [10, 12, 10, 12], gap: 6, children: [
+      head,
+      card([chartBlock(samples, 258, 48, maxY)], { padding: [6, 8, 5, 8] }),
+      row(LINES.map(function (l) {
+        const x = st[l.key];
+        return row([swatch(l, 14), T(l.name, F(9, 'semibold'), FG, { minScale: 0.6 }), T(x.ping == null ? '超时' : String(x.ping), F(9, 'bold'), latColor(x.ping == null ? 9999 : x.ping), { minScale: 0.6 })], { gap: 3, flex: 1 });
+      }), { gap: 4 })
+    ] });
+  }
+
+  // ---------- 大 ----------
+  const d = ctx.device || {};
+  const wifi = d.wifi && d.wifi.ssid;
+  const cell = d.cellular && d.cellular.carrier;
+  const netLabel = wifi ? wifi : cell ? (cell + (d.cellular.radio ? ' ' + d.cellular.radio : '')) : '—';
+  const devCard = card([row([
+    stat(wifi ? 'wifi' : 'antenna.radiowaves.left.and.right', GREEN, '网络', netLabel),
+    stat('network', BLUE, '本机 IP', (d.ipv4 && d.ipv4.address) || '—'),
+    stat('wifi.router', AMBER, '网关', (d.ipv4 && d.ipv4.gateway) || '—'),
+    stat('server.rack', PURPLE, 'DNS', (d.dnsServers && d.dnsServers[0]) || '—')
+  ], { gap: 4 })], { padding: [7, 10, 7, 10] });
+
+  const C_ = { name: 72, ping: 44, web: 44, jit: 44, fail: 32, at: 38 };
+  const hdrRow = row([
+    { type: 'stack', direction: 'row', width: C_.name, children: [T('线路', F(9), DIM, { minScale: 1 }), sp()] },
+    rc('延迟', C_.ping, DIM, 'regular'), rc('Web', C_.web, DIM, 'regular'), rc('抖动', C_.jit, DIM, 'regular'), rc('失败', C_.fail, DIM, 'regular'), rc('更新', C_.at, DIM, 'regular')
+  ], { gap: 3 });
+  const tRows = LINES.map(function (l) {
+    const x = st[l.key];
+    const pc = latColor(x.ping == null ? 9999 : x.ping);
+    return row([
+      lc(l, C_.name),
+      rc(msTxt(x.ping), C_.ping, pc, 'bold'),
+      rc(msTxt(x.web), C_.web, DIM, 'medium'),
+      rc(x.jitter == null ? '待累计' : x.jitter + ' ms', C_.jit, DIM, 'medium'),
+      rc(x.n ? x.fails + '/' + x.n : '—', C_.fail, x.fails ? RED : DIM, 'medium'),
+      rc(hhmm2(x.at), C_.at, DIM, 'medium')
+    ], { gap: 3 });
+  });
+
+  return Object.assign(bg, { padding: 10, gap: 6, children: [
+    head,
+    devCard,
+    card([chartBlock(samples, 262, 100, maxY)], { padding: [8, 8, 6, 8] }),
+    card([hdrRow].concat(tRows), { gap: 5, padding: [7, 10, 7, 10] })
+  ] });
+}
+
+// ===========================================================================
+// 总入口：cron → 后台采样；脚本名含 trend → 走势小组件；其余 → 雷达小组件
+// ===========================================================================
+export default async function (ctx) {
+  const env = ctx.env || {};
+  if (ctx.cron) { await sampleLines(ctx, env); return; }
+  const name = (ctx.script && ctx.script.name) || '';
+  if (/trend|走势/i.test(name)) return trendWidget(ctx, env);
+  return radarWidget(ctx);
 }
