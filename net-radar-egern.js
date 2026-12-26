@@ -182,7 +182,7 @@ async function checkNetflix(ctx) {
 
 // ChatGPT：不支持的国家 / 地区，这个接口会明确返回 unsupported_country
 function checkChatGPT(ctx) {
-  return checkBody(ctx, 'https://api.openai.com/compliance/cookie_requirements', /unsupported_country/i, '✕ 地区不支持');
+  return checkBody(ctx, 'https://api.openai.com/compliance/cookie_requirements', /unsupported_country/i, '✕ 不支持');
 }
 
 // 服务图标：取自 Loon Radar 3.8.0 自带的 App 图标，已缩成 72px 圆角 PNG 并内嵌（Egern 小组件支持 Base64 位图）
@@ -248,7 +248,7 @@ function buildAI(env) {
   return [
     { name: 'ChatGPT', sym: 'bubble.left.and.bubble.right.fill', color: '#10A37F', run: checkChatGPT },
     { name: 'Claude', sym: 'sparkle', color: '#D97757', run: function (c) { return checkGeneric(c, 'https://claude.ai/'); } },
-    { name: 'Gemini', sym: 'sparkles', color: '#4285F4', run: function (c) { return checkBody(c, 'https://gemini.google.com/app', /(isn.t|is not) supported in your (country|region)|not (yet )?available in your (country|region)/i, '✕ 地区不支持'); } },
+    { name: 'Gemini', sym: 'sparkles', color: '#4285F4', run: function (c) { return checkBody(c, 'https://gemini.google.com/app', /(isn.t|is not) supported in your (country|region)|not (yet )?available in your (country|region)/i, '✕ 不支持'); } },
     { name: 'DeepSeek', sym: 'brain.head.profile', color: '#4D6BFE', run: function (c) { return checkGeneric(c, 'https://chat.deepseek.com/'); } },
     { name: 'Grok', sym: 'bolt.fill', color: '#2B2B30', run: function (c) { return checkGeneric(c, 'https://grok.com/'); } },
     { name: 'Muse', sym: 'paintpalette.fill', color: '#0866FF', run: function (c) { return checkGeneric(c, muse); } }
@@ -313,16 +313,19 @@ function tile(item, r, size) {
 
 function cell(item, r) {
   const text = r ? r.text : '未测';
-  return row([
-    tile(item, r, 22),
-    col([T(item.name, F(11, 'semibold'), FG), T(text, F(9), stColor(r))], { gap: 0 })
-  ], { gap: 5, flex: 1, height: 30, backgroundColor: SUB, borderRadius: 10, padding: [5, 7, 5, 7] });
+  return col([
+    tile(item, r, 20),
+    T(item.name, F(9, 'semibold'), FG, { textAlign: 'center' }),
+    T(text, F(8), stColor(r), { textAlign: 'center' })
+  ], { alignItems: 'center', gap: 1, flex: 1, height: 50, backgroundColor: SUB, borderRadius: 10, padding: [4, 2, 3, 2] });
 }
 
 function grid(title, ic, items, results) {
   const rows = [row([icon(ic, 11, BLUE), T(title, F(12, 'bold'), FG), sp(), T(availCount(results) + '/' + items.length, F(11, 'semibold'), BLUE)], { gap: 4, height: 14 })];
-  for (let i = 0; i < items.length; i += 2) rows.push(row([cell(items[i], results[i]), cell(items[i + 1], results[i + 1])], { gap: 5, height: 30 }));
-  return card(rows, { flex: 1, gap: 5, height: 132 });
+  for (let i = 0; i < items.length; i += 3) {
+    rows.push(row(items.slice(i, i + 3).map(function (it, k) { return cell(it, results[i + k]); }), { gap: 4, height: 50 }));
+  }
+  return card(rows, { flex: 1, gap: 5, height: 138, padding: [7, 6, 7, 6] });
 }
 
 // 中尺寸用：一行图标条，点亮=可用
@@ -398,7 +401,7 @@ async function radarWidget(ctx) {
     stat('shield.fill', BLUE, '纯净度', score === '—' ? '—' : score + ' 分'),
     stat('play.rectangle.fill', PURPLE, '流媒体', mOk + '/' + MEDIA.length),
     stat('sparkles', BLUE, 'AI 服务', aOk + '/' + AI.length)
-  ], { gap: 4 })], { padding: [7, 10, 7, 10] });
+  ], { gap: 4 })], { padding: [7, 10, 7, 10], height: 44 });
 
   // ---------- 锁屏 ----------
   if (family === 'accessoryInline') {
@@ -454,12 +457,12 @@ async function radarWidget(ctx) {
         gauge(score === '—' ? 0 : score)
       ], { gap: 6 })], { flex: 1 }),
       card([
-        row([icon('point.3.connected.trianglepath.dotted', 11, PURPLE), T(groupLabel, F(12, 'bold'), FG), sp(), T(ip ? flag(ip.cc) + ' ' + (ip.country || '') : '', F(11), PURPLE)], { gap: 5 }),
+        row([icon('point.3.connected.trianglepath.dotted', 11, PURPLE), T(groupLabel, F(12, 'bold'), FG), sp(), T(ip ? flag(ip.cc) + ' ' + (REGION[ip.cc] || ip.country || '') : '', F(11), PURPLE)], { gap: 5 }),
         row([icon('bolt.fill', 13, latColor(lat)), T(latText, F(17, 'bold'), latColor(lat)), sp(), icon('arrow.clockwise', 11, PURPLE)], { gap: 5 }),
         T('上次测速 · ' + hhmm + lossTxt, F(10), DIM)
       ], { flex: 1, gap: 3 })
     ], { gap: 6, alignItems: 'start' }),
-    row([grid('流媒体', 'play.rectangle.fill', MEDIA, media), grid('AI 服务', 'sparkles', AI, ai)], { gap: 6, alignItems: 'start', height: 132 }),
+    row([grid('流媒体', 'play.rectangle.fill', MEDIA, media), grid('AI 服务', 'sparkles', AI, ai)], { gap: 6, alignItems: 'start', height: 138 }),
     card([row([
       col([T('ISP / 机构', F(9), DIM), T(ispName, F(10, 'semibold'), BLUE)], { gap: 1, flex: 2 }),
       col([T('IP 属性', F(9), DIM), T(attr, F(11, 'bold'), FG)], { gap: 1, flex: 1 }),
@@ -597,21 +600,24 @@ function swatch(l, w) {
 }
 
 // 注意：固定宽度的 stack 会把内容居中，所以单元格内部都用 spacer 撑满再对齐
-function rc(text, w, color, weight) {
-  return { type: 'stack', direction: 'row', alignItems: 'center', width: w, children: [sp(), T(text, F(10, weight || 'medium'), color || FG, { minScale: 0.6 })] };
+// 表格列：全部用 flex 比例分配宽度（表头和每一行比例相同，所以一定对齐）。
+// 每个单元格内部用 spacer 贴边：左对齐的列 [内容, spacer]，右对齐的列 [spacer, 内容]
+const COL_FLEX = [2.1, 1.3, 1.3, 1.3, 0.9, 1.1];   // 线路 / 延迟 / Web / 抖动 / 失败 / 更新
+function tcell(child, i, left) {
+  return { type: 'stack', direction: 'row', alignItems: 'center', flex: COL_FLEX[i], children: left ? [child, sp()] : [sp(), child] };
 }
-function lc(l, w) {
-  return { type: 'stack', direction: 'row', alignItems: 'center', gap: 4, width: w, children: [swatch(l, 18), T(l.name, F(10, 'semibold'), FG, { minScale: 0.6 }), sp()] };
+function tx(text, color, weight, size) {
+  return T(text, F(size || 10, weight || 'medium'), color || FG, { minScale: 0.6 });
 }
 
-function yLabels(maxY, h) {
+function yLabels(maxY, h, plus) {
   const r = function (t) { return row([sp(), T(t, F(9), DIM, { minScale: 0.7 })]); };
-  return col([r(String(maxY)), sp(), r(String(maxY / 2)), sp(), r('0')], { width: 26, height: h, alignItems: 'start', gap: 0 });
+  return col([r(String(maxY) + (plus ? '+' : '')), sp(), r(String(maxY / 2)), sp(), r('0')], { width: 26, height: h, alignItems: 'start', gap: 0 });
 }
 
-function chartBlock(samples, w, h, maxY) {
+function chartBlock(samples, w, h, maxY, plus) {
   return col([
-    row([yLabels(maxY, h), trendSvg(samples, w, h, maxY)], { gap: 4, alignItems: 'start' }),
+    row([yLabels(maxY, h, plus), trendSvg(samples, w, h, maxY)], { gap: 4, alignItems: 'start' }),
     row([T('−24h', F(9), DIM, { minScale: 1 }), sp(), T('−12h', F(9), DIM, { minScale: 1 }), sp(), T('现在', F(9), DIM, { minScale: 1 })], { padding: [0, 0, 0, 30] })
   ], { gap: 2 });
 }
@@ -631,9 +637,13 @@ async function trendWidget(ctx, env) {
 
   const st = {};
   LINES.forEach(function (l) { st[l.key] = lineStats(samples, l.key); });
-  let maxV = 50;
-  samples.forEach(function (s) { LINES.forEach(function (l) { const v = s[l.key] && s[l.key][0]; if (v != null && v > maxV) maxV = v; }); });
-  const maxY = niceMax(maxV);
+  // 纵轴按第 95 百分位 ×1.25 取整，个别超时 / 尖峰会被削到顶部（标签带 +），不会把正常波动压成一条线
+  const allV = [];
+  samples.forEach(function (s) { LINES.forEach(function (l) { const v = s[l.key] && s[l.key][0]; if (v != null) allV.push(v); }); });
+  allV.sort(function (a, b) { return a - b; });
+  const p95 = allV.length ? allV[Math.min(allV.length - 1, Math.floor(allV.length * 0.95))] : 50;
+  const maxY = niceMax(Math.max(p95 * 1.25, 100));
+  const clipped = allV.length > 0 && allV[allV.length - 1] > maxY;
   const bg = { type: 'widget', backgroundColor: BG, refreshAfter: refreshAfter };
   const head = row([
     icon('chart.xyaxis.line', 15, BLUE), T('延迟走势', F(15, 'bold'), FG), T('自动 ' + sampleMin + 'm', F(10), DIM), sp(),
@@ -666,7 +676,7 @@ async function trendWidget(ctx, env) {
   if (family === 'systemMedium') {
     return Object.assign(bg, { padding: [10, 12, 10, 12], gap: 6, children: [
       head,
-      card([chartBlock(samples, 258, 48, maxY)], { padding: [6, 8, 5, 8] }),
+      card([chartBlock(samples, 258, 48, maxY, clipped)], { padding: [6, 8, 5, 8] }),
       row(LINES.map(function (l) {
         const x = st[l.key];
         return row([swatch(l, 14), T(l.name, F(9, 'semibold'), FG, { minScale: 0.6 }), T(x.ping == null ? '超时' : String(x.ping), F(9, 'bold'), latColor(x.ping == null ? 9999 : x.ping), { minScale: 0.6 })], { gap: 3, flex: 1 });
@@ -684,30 +694,30 @@ async function trendWidget(ctx, env) {
     stat('network', BLUE, '本机 IP', (d.ipv4 && d.ipv4.address) || '—'),
     stat('wifi.router', AMBER, '网关', (d.ipv4 && d.ipv4.gateway) || '—'),
     stat('server.rack', PURPLE, 'DNS', (d.dnsServers && d.dnsServers[0]) || '—')
-  ], { gap: 4 })], { padding: [7, 10, 7, 10] });
+  ], { gap: 4 })], { padding: [7, 10, 7, 10], height: 42 });
 
-  const C_ = { name: 72, ping: 44, web: 44, jit: 44, fail: 32, at: 38 };
   const hdrRow = row([
-    { type: 'stack', direction: 'row', width: C_.name, children: [T('线路', F(9), DIM, { minScale: 1 }), sp()] },
-    rc('延迟', C_.ping, DIM, 'regular'), rc('Web', C_.web, DIM, 'regular'), rc('抖动', C_.jit, DIM, 'regular'), rc('失败', C_.fail, DIM, 'regular'), rc('更新', C_.at, DIM, 'regular')
-  ], { gap: 3 });
+    tcell(tx('线路', DIM, 'regular', 9), 0, true),
+    tcell(tx('延迟', DIM, 'regular', 9), 1), tcell(tx('Web', DIM, 'regular', 9), 2), tcell(tx('抖动', DIM, 'regular', 9), 3),
+    tcell(tx('失败', DIM, 'regular', 9), 4), tcell(tx('更新', DIM, 'regular', 9), 5)
+  ], { gap: 4 });
   const tRows = LINES.map(function (l) {
     const x = st[l.key];
     const pc = latColor(x.ping == null ? 9999 : x.ping);
     return row([
-      lc(l, C_.name),
-      rc(msTxt(x.ping), C_.ping, pc, 'bold'),
-      rc(msTxt(x.web), C_.web, DIM, 'medium'),
-      rc(x.jitter == null ? '待累计' : x.jitter + ' ms', C_.jit, DIM, 'medium'),
-      rc(x.n ? x.fails + '/' + x.n : '—', C_.fail, x.fails ? RED : DIM, 'medium'),
-      rc(hhmm2(x.at), C_.at, DIM, 'medium')
-    ], { gap: 3 });
+      tcell(row([swatch(l, 18), tx(l.name, FG, 'semibold')], { gap: 4 }), 0, true),
+      tcell(tx(msTxt(x.ping), pc, 'bold'), 1),
+      tcell(tx(msTxt(x.web), DIM), 2),
+      tcell(tx(x.jitter == null ? '待累计' : x.jitter + ' ms', DIM), 3),
+      tcell(tx(x.n ? x.fails + '/' + x.n : '—', x.fails ? RED : DIM), 4),
+      tcell(tx(hhmm2(x.at), DIM), 5)
+    ], { gap: 4, height: 14 });
   });
 
   return Object.assign(bg, { padding: 10, gap: 6, children: [
     head,
     devCard,
-    card([chartBlock(samples, 262, 100, maxY)], { padding: [8, 8, 6, 8] }),
+    card([chartBlock(samples, 262, 118, maxY, clipped)], { padding: [8, 8, 6, 8] }),
     card([hdrRow].concat(tRows), { gap: 5, padding: [7, 10, 7, 10] })
   ] });
 }

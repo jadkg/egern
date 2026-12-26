@@ -1,5 +1,5 @@
 name: "网络诊断雷达（Egern 版）"
-description: "出口 IP 纯净度、延迟、流媒体与 AI 服务可用性检测。支持指定策略组检测，带服务图标；适配 Egern 的规则模式，支持日间 / 夜间外观，另含 24 小时延迟走势小组件"
+description: "出口 IP 纯净度、延迟、流媒体与 AI 服务可用性检测。支持指定策略组检测，带真实服务图标，适配规则模式，支持日间 / 夜间外观。24 小时延迟走势见另一个模块「延迟走势（Egern 版）」"
 author: "路小雨（原作）/ Egern 适配"
 icon: "waveform.path.ecg"
 homepage: "https://github.com/jadkg/egern"
@@ -34,52 +34,18 @@ env_schema:
       - "10"
       - "15"
       - "30"
-  SAMPLE_MIN:
-    name: "走势采样间隔（分钟，仅显示用）"
-    description: "和下面定时采样脚本的 cron（默认每 15 分钟）保持一致；如果你改了 cron，请把这里也改成对应分钟数。小组件发现数据过旧时也会自己补采一次"
-    default_value: "15"
-    options:
-      - "10"
-      - "15"
-      - "30"
-  POLICY_YT:
-    name: "走势 · YouTube 线路策略（可选）"
-    description: "留空 = 按规则分流（YouTube 域名走哪个组就测哪个）；也可填策略组或节点名强制指定"
-    default_value: ""
-  POLICY_GG:
-    name: "走势 · Google 线路策略（可选）"
-    description: "留空 = 按规则分流"
-    default_value: ""
-  POLICY_GH:
-    name: "走势 · GitHub 线路策略（可选）"
-    description: "留空 = 按规则分流"
-    default_value: ""
-  POLICY_CL:
-    name: "走势 · Claude 线路策略（可选）"
-    description: "留空 = 按规则分流"
-    default_value: ""
   MUSE_URL:
     name: "Muse 检测地址（可选）"
     description: "默认 https://muse.ai/ ；如果你用的是别的入口，可以改成对应地址"
     default_value: ""
+  MUSE_ICON_URL:
+    name: "Muse 图标地址（可选）"
+    description: "默认 https://icons.jennie.win/apps/Muse.png 。首次运行时下载并缓存；下载失败会用备用图标。图片需小于 120KB"
+    default_value: ""
 
 scriptings:
-  # 雷达小组件
   - generic:
       name: "net-radar-egern"
-      script_url: "https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-egern.js"
-      update_interval: 3600
-      timeout: 30
-  # 延迟走势小组件（同一个脚本文件，按脚本名分发）
-  - generic:
-      name: "net-radar-trend"
-      script_url: "https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-egern.js"
-      update_interval: 3600
-      timeout: 30
-  # 后台定时采样：每 15 分钟测一次 YouTube / Google / GitHub / Claude，存最近 24 小时
-  - schedule:
-      name: "net-radar-sampler"
-      cron: "*/15 * * * *"
       script_url: "https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-egern.js"
       update_interval: 3600
       timeout: 30
@@ -87,5 +53,3 @@ scriptings:
 widgets:
   - name: "网络诊断雷达"
     script_name: "net-radar-egern"
-  - name: "延迟走势"
-    script_name: "net-radar-trend"

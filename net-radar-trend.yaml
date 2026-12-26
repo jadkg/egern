@@ -1,0 +1,58 @@
+name: "延迟走势（Egern 版）"
+description: "24 小时延迟走势：每 15 分钟后台测一次 YouTube / Google / GitHub / Claude 的延迟与 Web 响应，折线图 + 延迟 / Web / 抖动 / 失败表格。与「网络诊断雷达」是两个独立模块，按需安装"
+author: "路小雨（原作）/ Egern 适配"
+icon: "chart.xyaxis.line"
+homepage: "https://github.com/jadkg/egern"
+
+env_schema:
+  THEME:
+    name: "外观"
+    description: "自动 = 跟随系统日间 / 夜间模式；也可固定为日间或夜间"
+    default_value: "自动"
+    options:
+      - "自动"
+      - "日间"
+      - "夜间"
+  SAMPLE_MIN:
+    name: "采样间隔（分钟，仅显示用）"
+    description: "和下面定时采样脚本的 cron（默认每 15 分钟）保持一致；如果你改了 cron，请把这里也改成对应分钟数。小组件发现数据过旧时也会自己补采一次"
+    default_value: "15"
+    options:
+      - "10"
+      - "15"
+      - "30"
+  POLICY_YT:
+    name: "YouTube 线路策略（可选）"
+    description: "留空 = 按规则分流（YouTube 域名走哪个组就测哪个）；也可填策略组或节点名强制指定"
+    default_value: ""
+  POLICY_GG:
+    name: "Google 线路策略（可选）"
+    description: "留空 = 按规则分流"
+    default_value: ""
+  POLICY_GH:
+    name: "GitHub 线路策略（可选）"
+    description: "留空 = 按规则分流"
+    default_value: ""
+  POLICY_CL:
+    name: "Claude 线路策略（可选）"
+    description: "留空 = 按规则分流"
+    default_value: ""
+
+scriptings:
+  # 走势小组件（脚本名含 trend，脚本据此切换到走势视图）
+  - generic:
+      name: "net-radar-trend"
+      script_url: "https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-egern.js"
+      update_interval: 3600
+      timeout: 30
+  # 后台定时采样：每 15 分钟测一次，保存最近 24 小时
+  - schedule:
+      name: "net-radar-sampler"
+      cron: "*/15 * * * *"
+      script_url: "https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-egern.js"
+      update_interval: 3600
+      timeout: 30
+
+widgets:
+  - name: "延迟走势"
+    script_name: "net-radar-trend"
