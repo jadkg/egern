@@ -1,0 +1,1225 @@
+ipv6: false
+vif_only: true
+block_quic: false
+close_connections_on_policy_change: true
+hide_vpn_icon: false
+geoip_db_url: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/Country.mmdb
+asn_db_url: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/GeoLite2-ASN.mmdb
+proxy_latency_test_url: https://www.apple.com/library/test/success.html
+direct_latency_test_url: http://wifi.vivo.com.cn/generate_204
+compat_route: false
+include_all_networks: false
+include_apns: false
+include_cellular_services: false
+include_local_networks: false
+vif_excluded_routes:
+- 192.168.0.0/24
+- 172.16.0.0/12
+- 192.168.0.0/16
+dns:
+  bootstrap:
+  - 223.6.6.6
+  - 119.29.29.29
+  upstreams:
+    路由:
+    - system
+    谷歌:
+    - tls://8.8.8.8
+    国外:
+    - tls://1.1.1.1
+    - tls://8.8.8.8
+    国内:
+    - tls://223.5.5.5
+    - tls://223.6.6.6
+    - h3://223.5.5.5/dns-query
+    - h3://223.6.6.6/dns-query
+    - tls://1.12.12.12
+    - tls://120.53.53.53
+    腾讯:
+    - tls://1.12.12.12
+    - tls://120.53.53.53
+    阿里:
+    - tls://223.5.5.5
+    - tls://223.6.6.6
+    - h3://223.5.5.5/dns-query
+    - h3://223.6.6.6/dns-query
+    字节:
+    - tls://223.5.5.5
+    - tls://223.6.6.6
+    - h3://223.5.5.5/dns-query
+    - h3://223.6.6.6/dns-query
+    订阅:
+    - h3://223.5.5.5/dns-query
+    - tls://1.12.12.12
+  forward:
+  - ssid:
+      match: OpenWRT_5G
+      value: 路由
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/YouTube.yaml
+      value: 谷歌
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Google.yaml
+      value: 国外
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/DouYin.yaml
+      value: 字节
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/TestFlight.yaml
+      value: 国外
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Apple.yaml
+      value: 国内
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Alibaba.yaml
+      value: 阿里
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Tencent.yaml
+      value: 腾讯
+      disabled: false
+  - domain_suffix:
+      match: cn
+      value: 国内
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/China.yaml
+      value: 国内
+      disabled: false
+  - domain_wildcard:
+      match: '*'
+      value: 国外
+      disabled: false
+  proxy_nameservers:
+  - 订阅
+proxies:
+- wireguard:
+    name: 续签A
+    peers:
+    - public_key: 6o2WtGHZbAPxwffAyZ1L0a5f3sjdbP5YlWm2BqtzumY=
+      endpoint: 127.0.0.1:51820
+      allowed_ips:
+      - 10.7.0.1/32
+      keepalive_interval: 25
+    accept_incoming: false
+    private_key: uOXQsyLElUwanin2GJD1mLQl3CPhiKvRfSDox74gWeE=
+    local_ipv4: 10.7.0.2
+    mtu: 1280
+    keepalive_interval: 25
+- wireguard:
+    name: 续签B
+    peers:
+    - public_key: REausvRUxJ7yLj9z3a1KQ2hfULIcYQxOX678AD2ZFCQ=
+      allowed_ips:
+      - 10.7.0.2/32
+    listen_port: 51820
+    accept_incoming: true
+    peer_passthrough_ports: 5900-5909,49152-65535
+    private_key: a+Sd+wIo7ictAc1AMhKSsJ//eklvo/tKB191nXH8ZZo=
+    local_ipv4: 10.7.0.1
+    mtu: 1280
+policy_groups:
+- select:
+    name: Global-AI
+    policies:
+    - 美国手动
+    - 订阅选择
+    flatten: false
+    icon: https://icons.jennie.win/apps/Claude.png
+    hidden: false
+- select:
+    name: Emby
+    policies:
+    - 便宜流量
+    - 订阅选择
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Emby.png
+    hidden: false
+- select:
+    name: TestFlight
+    policies:
+    - 中国
+    - 香港
+    - 日本
+    - 便宜流量
+    - 美国
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/testflight(2).png
+    hidden: false
+- select:
+    name: Apple
+    policies:
+    - 中国
+    - 香港
+    - 台湾
+    - 美国
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Apple.png
+    hidden: false
+- fallback:
+    name: Telegram
+    policies:
+    - 香港
+    - 日本
+    - 新加坡
+    - 美国
+    - 其他
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Telegram.png
+    hidden: false
+- fallback:
+    name: Spotify
+    policies:
+    - 美国
+    - 日本
+    - 香港
+    flatten: false
+    interval: 300
+    latency_test_url: '300'
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Spotify.png
+    hidden: false
+- fallback:
+    name: YouTube
+    policies:
+    - 日本
+    - 香港
+    - 美国
+    - 新加坡
+    - 便宜流量
+    flatten: false
+    interval: 300
+    block_quic: true
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/YouTube.png
+    hidden: false
+- fallback:
+    name: Google
+    policies:
+    - 香港
+    - 日本
+    - 美国
+    - 新加坡
+    - 台湾
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Google.png
+    hidden: false
+- fallback:
+    name: TikTok
+    policies:
+    - 日本
+    - 美国
+    - 新加坡
+    - 其他
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TikTok.png
+    hidden: false
+- fallback:
+    name: GitHub
+    policies:
+    - 香港
+    - 日本
+    - 美国
+    - 新加坡
+    - 台湾
+    - 其他
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png
+    hidden: false
+- fallback:
+    name: Instagram
+    policies:
+    - 日本
+    - 香港
+    - 美国
+    - 台湾
+    - 新加坡
+    - 其他
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Instagram.png
+    hidden: false
+- fallback:
+    name: Twitter
+    policies:
+    - 日本
+    - 香港
+    - 美国
+    - 台湾
+    - 新加坡
+    - 其他
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Twitter.png
+    hidden: false
+- fallback:
+    name: Cloudflare
+    policies:
+    - 香港
+    - 日本
+    - 美国
+    - 国外
+    - 其他
+    - 新加坡
+    - 台湾
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/chinaunicomcloud.png
+    hidden: false
+- select:
+    name: Microsoft
+    policies:
+    - 中国
+    - 美国
+    - 香港
+    - 台湾
+    - 新加坡
+    - 日本
+    - 其他
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Microsoft.png
+    hidden: false
+- select:
+    name: Speedtest
+    policies:
+    - 订阅选择
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Speedtest.png
+    hidden: false
+- conditional:
+    name: 香港
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 香港智能
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+    hidden: true
+- conditional:
+    name: 台湾
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 台湾智能
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+    hidden: true
+- conditional:
+    name: 美国
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 美国智能
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+    hidden: true
+- conditional:
+    name: 新加坡
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 新加坡智能
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+    hidden: true
+- conditional:
+    name: 日本
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 日本智能
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+    hidden: true
+- conditional:
+    name: 其他
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 其他智能
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+    hidden: true
+- conditional:
+    name: 便宜流量
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 便宜流量可用
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: true
+- conditional:
+    name: 国外
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: 中国
+    default_policy: 国外智能
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+    hidden: true
+- conditional:
+    name: 订阅选择
+    rules:
+    - ssid:
+        match: OpenWRT_5G
+        policy: DIRECT
+    default_policy: 订阅
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png
+    hidden: true
+- fallback:
+    name: 便宜流量可用
+    policies:
+    - 便宜流量手动
+    - 便宜流量智能
+    flatten: false
+    interval: 300
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: true
+- smart:
+    name: 香港智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(香港|HK|HongKong|Hong Kong|HKBN|HGC|HKIX|🇭🇰|港|穗|深港|京港)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+    hidden: true
+- smart:
+    name: 台湾智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(台湾|TW|Taiwan|TaiWan|臺湾|台|🇹🇼|台中|台北|高雄|新竹|TPE|TWBN|TW-)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+    hidden: true
+- smart:
+    name: 美国智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(美国|US|United States|USA|美|洛杉矶|圣何塞|达拉斯|芝加州|纽约|西雅图|弗吉尼亚|亚特兰大|芝加哥|凤凰城|波特兰|LAX|SJC|SEA|IAD|DFW|ATL|PHX|🇺🇸)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+    hidden: true
+- smart:
+    name: 新加坡智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(新加坡|SG|Singapore|Sing|SGP|🇸🇬|新加|狮城)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+    hidden: true
+- smart:
+    name: 日本智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(日本|JP|Japan|Tokyo|大阪|东京|大阪|埼玉|九州|北海道|软银|Softbank|IIJ|KDDI|NTT|🇯🇵|东京都|大阪府|大阪市|大阪城|东京塔|东京湾|TYO|KIX|HND|NRT)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+    hidden: true
+- smart:
+    name: 其他智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(香港|港区|Hong[\s_-]*Kong|日本|东京|大阪|Japan|台湾|台北|新北|Taiwan|新加坡|狮城|Singapore|美国|美西|美东|美中|洛杉矶|圣何塞|纽约|西雅图|United[\s_-]*States|(?i:HK|JP|TW|SG|US|USA)(?![a-z])|(?i)(?<![a-z])(HK|JP|TW|SG|US|USA))).*$
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+    hidden: true
+- smart:
+    name: 便宜流量智能
+    policies:
+    - 订阅
+    flatten: true
+    filter: (?i)0.2|0.01|0.1|0.5
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: true
+- smart:
+    name: 国外智能
+    policies:
+    - 订阅
+    flatten: true
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+    hidden: true
+- select:
+    name: 美国手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: ^(?!.*(赔钱)).*(美国|US|United States|USA|美|洛杉矶|圣何塞|达拉斯|芝加州|纽约|西雅图|弗吉尼亚|亚特兰大|芝加哥|凤凰城|波特兰|LAX|SJC|SEA|IAD|DFW|ATL|PHX|🇺🇸)
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+    hidden: false
+- select:
+    name: 便宜流量手动
+    policies:
+    - 订阅
+    flatten: true
+    filter: (?i)0.2|0.01|0.1
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+    hidden: false
+- select:
+    name: 微信
+    policies:
+    - DIRECT
+    flatten: false
+    block_quic: true
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/WeChat.png
+    hidden: true
+- select:
+    name: QQ
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/QQ.png
+    hidden: true
+- select:
+    name: 京东
+    policies:
+    - DIRECT
+    flatten: false
+    block_quic: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/jingdong.png
+    hidden: true
+- select:
+    name: 网易
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Netease.png
+    hidden: true
+- select:
+    name: 高德
+    policies:
+    - DIRECT
+    flatten: false
+    block_quic: false
+    icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/GaodeMap.jpg
+    hidden: true
+- select:
+    name: 百度
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Baidu_02.png
+    hidden: true
+- select:
+    name: 抖音
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/TikTok_1.png
+    hidden: true
+- select:
+    name: BiliBili
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/bilibili_3.png
+    hidden: true
+- select:
+    name: QQ音乐
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/kugou.png
+    hidden: true
+- select:
+    name: 小米
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/xiaomi.png
+    hidden: true
+- select:
+    name: 阿里巴巴
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Taobao.png
+    hidden: true
+- select:
+    name: 拼多多
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/pinduoduo.png
+    hidden: true
+- select:
+    name: 中国电信
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/dianxin.png
+    hidden: true
+- select:
+    name: 中国移动
+    policies:
+    - DIRECT
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/yidong(1).png
+    hidden: true
+- select:
+    name: 中国
+    policies:
+    - DIRECT
+    flatten: false
+    block_quic: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/CN.png
+    hidden: true
+- select:
+    name: 猎杀广告
+    policies:
+    - REJECT-NO-DROP
+    flatten: false
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Adblock.png
+    hidden: true
+- external:
+    name: 订阅
+    type: select
+    urls:
+    - 你的订阅地址
+    filter: ^(?!.*(重置|试用|过期| 官网|Date|过期|GB|Day|到期|维护|失效|演示|官方|免费|流量|剩余|已用|跑路|待补|补货|停用|禁售|禁用|故障|测速|备用|应急|落地|回程|中继|Relay|Tunnel|游戏|专线|备用|待续| Construction|Expired|Free|Trial|Test|Demo|Maintain|Outage|Sold.?Out|Closed)).*(?!^$)
+    update_interval: 3600
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/02ProxySoftLogo/Egern.png
+    hidden: false
+rules:
+- protocol:
+    name: stun
+    match: stun
+    policy: REJECT
+    disabled: false
+- ip_cidr:
+    match: 10.7.0.1/32
+    policy: 续签A
+    no_resolve: true
+    disabled: false
+- ip_cidr:
+    match: 10.7.0.2/32
+    policy: 续签B
+    no_resolve: true
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Lan.yaml
+    policy: DIRECT
+    disabled: false
+- rule_set:
+    name: 屏蔽系统升级
+    match: https://raw.githubusercontent.com/Moli-X/Resources/main/Loon/Update.list
+    policy: REJECT
+    disabled: false
+- domain:
+    name: 域名检测
+    match: myip.ipip.net
+    policy: 国外手动
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Egern/Rules/Ads_AWAvenue.yaml
+    policy: 猎杀广告
+    disabled: false
+- rule_set:
+    match: https://adrules.top/adrules.list
+    policy: 猎杀广告
+    disabled: false
+- rule_set:
+    match: 强制直连
+    policy: 中国
+    disabled: false
+- rule_set:
+    match: 强制代理
+    policy: 美国
+    disabled: false
+- rule_set:
+    match: emby
+    policy: Emby
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Cloudflare.yaml
+    policy: Cloudflare
+    disabled: false
+- rule_set:
+    name: Telegram
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Telegram.yaml
+    policy: Telegram
+    disabled: false
+- rule_set:
+    name: Speedtest
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Speedtest.yaml
+    policy: Speedtest
+    disabled: false
+- rule_set:
+    name: YouTube
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/YouTube.yaml
+    policy: YouTube
+    disabled: false
+- rule_set:
+    name: Google
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Google.yaml
+    policy: Google
+    disabled: false
+- rule_set:
+    name: Global-AI
+    match: https://ddgksf2013.top/filter/Ai.yaml
+    policy: Global-AI
+    disabled: false
+- rule_set:
+    name: Spotify
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Spotify.yaml
+    policy: Spotify
+    disabled: false
+- rule_set:
+    name: Instagram
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Instagram.yaml
+    policy: Instagram
+    disabled: false
+- rule_set:
+    name: Twitter
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Twitter.yaml
+    policy: Twitter
+    disabled: false
+- rule_set:
+    name: GitHub
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/GitHub.yaml
+    policy: GitHub
+    disabled: false
+- rule_set:
+    name: Microsoft
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Microsoft.yaml
+    policy: Microsoft
+    disabled: false
+- rule_set:
+    name: TestFlight
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/TestFlight.yaml
+    policy: TestFlight
+    disabled: false
+- rule_set:
+    name: Apple
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Apple.yaml
+    policy: Apple
+    disabled: false
+- rule_set:
+    name: WeChat
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/WeChat.yaml
+    policy: 微信
+    disabled: false
+- rule_set:
+    name: DouYin
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/DouYin.yaml
+    policy: 抖音
+    disabled: false
+- rule_set:
+    name: TikTok
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/TikTok.yaml
+    policy: TikTok
+    disabled: false
+- rule_set:
+    name: BiliBili
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/BiliBili.yaml
+    policy: BiliBili
+    disabled: false
+- rule_set:
+    name: 小米
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/XiaoMi.yaml
+    policy: 小米
+    disabled: false
+- rule_set:
+    name: 酷狗酷我
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/KugouKuwo.yaml
+    policy: QQ音乐
+    disabled: false
+- rule_set:
+    name: Tencent
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Tencent.yaml
+    policy: QQ
+    disabled: false
+- rule_set:
+    name: 京东
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/JingDong.yaml
+    policy: 京东
+    disabled: false
+- rule_set:
+    name: 网易云
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/NetEaseMusic.yaml
+    policy: 网易云
+    disabled: false
+- rule_set:
+    name: 网易
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/NetEase.yaml
+    policy: 网易
+    disabled: false
+- rule_set:
+    name: 高德
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/GaoDe.yaml
+    policy: 高德
+    disabled: false
+- rule_set:
+    name: 百度
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Baidu.yaml
+    policy: 百度
+    disabled: false
+- rule_set:
+    name: Alibaba
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Alibaba.yaml
+    policy: 阿里巴巴
+    disabled: false
+- rule_set:
+    name: 拼多多
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Pinduoduo.yaml
+    policy: 拼多多
+    disabled: false
+- rule_set:
+    name: 中国移动
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/ChinaMobile.yaml
+    policy: 中国移动
+    disabled: false
+- rule_set:
+    name: 中国电信
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/ChinaTelecom.yaml
+    policy: 中国电信
+    disabled: false
+- domain_suffix:
+    match: cn
+    policy: 中国
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/ChinaIPs.yaml
+    policy: 中国
+    disabled: false
+- rule_set:
+    name: China
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/China.yaml
+    policy: 中国
+    disabled: false
+- rule_set:
+    name: Global
+    match: https://raw.githubusercontent.com/Valiumlove/MultiClientProxyCore/release/rules/Egern/Global.yaml
+    policy: 国外
+    disabled: false
+- geoip:
+    match: HK
+    policy: 香港
+    no_resolve: false
+    disabled: false
+- geoip:
+    match: TW
+    policy: 台湾
+    no_resolve: false
+    disabled: false
+- geoip:
+    match: US
+    policy: 美国
+    no_resolve: false
+    disabled: false
+- geoip:
+    match: SG
+    policy: 新加坡
+    no_resolve: false
+    disabled: false
+- geoip:
+    match: JP
+    policy: 日本
+    no_resolve: false
+    disabled: false
+- geoip:
+    name: GeoIP-CN
+    match: CN
+    policy: 中国
+    no_resolve: false
+    disabled: false
+- default:
+    name: 漏网之鱼
+    policy: 国外
+scriptings:
+- schedule:
+    name: 途虎养车
+    cron: 17 7 * * *
+    script_url: https://raw.githubusercontent.com/Sliverkiss/GoodNight/master/Script/tuhu.js
+    timeout: 300
+    disabled: true
+- http_response:
+    name: 途虎
+    match: https:\/\/api\.tuhu\.cn\/User\/GetInternalCenterInfo
+    script_url: https://raw.githubusercontent.com/Sliverkiss/GoodNight/master/Script/tuhu.js
+    body_required: false
+    binary_body: false
+    disabled: true
+mitm:
+  ca_p12: 
+  ca_passphrase: password
+modules:
+- url: https://raw.githubusercontent.com/Sliverkiss/egern/main/modules/ddm-unlocks.yaml
+  enabled: true
+- url: https://raw.githubusercontent.com/mieqq/mieqq/master/skip-proxy-lists.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Egern_00.png
+- url: https://ddgksf2013.top/module/ScriptHub.Egern.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/pokemon.png
+- url: http://script.hub/file/_start_/https://ddgksf2013.top/rewrite/StartUpAds.conf/_end_/StartUpAds.sgmodule?type=qx-rewrite&n=%E5%A2%A8%E9%B1%BC%E5%8E%BB%E5%BC%80%E5%B1%8F2.0%E5%8E%BB%E5%B9%BF%E5%91%8A%40ddgksf2013+%E5%B7%B2%E6%8A%93%E5%8C%85400%E4%BD%99%E5%BA%94%E7%94%A8%E5%8E%BB%E5%BC%80%E5%B1%8F&headers=User-Agent:surge&del=true&jqEnabled=true&target=surge-module&category=ddgksf2013
+  enabled: true
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/AdblockPlus.png
+- url: https://limbopro.com/Adblock4limbo.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/AdblockPlus.png
+- name: Trakt 增强
+  url: https://raw.githubusercontent.com/DemoJameson/Proxy.Modules/main/trakt_simplified_chinese/trakt_simplified_chinese.plugin
+  compat_arguments:
+    fakeVipEnabled: 'true'
+    posterImageMode: 原片语言
+    historyEpisodesMergedByShow: 'false'
+    translationEngine: 谷歌翻译
+    characterTranslationEnabled: 'true'
+    forwardButtonOrder: '1'
+    infuseButtonOrder: '1'
+    rexButtonOrder: '1'
+    tamperAppAuthorizationEnabled: 'true'
+    debugMode: 关闭
+  enabled: true
+- url: https://raw.githubusercontent.com/xingjiu29/LuckinCoffee/refs/heads/main/LuckinCoffee.plugin
+  compat_arguments:
+    homePromoCards: 'true'
+    homeMallFeed: 'true'
+    aiLuckyFloat: 'true'
+    mineLittleLuck: 'true'
+    mineGiftCard: 'true'
+    mineCalendar: 'true'
+  enabled: true
+- url: https://raw.githubusercontent.com/xingjiu29/Maoyan/refs/heads/main/Maoyan.plugin
+  compat_arguments:
+    homeBroadcast: 'true'
+    homeDiscountCard: 'true'
+    homeGoodsFloor: 'true'
+    homeSightsFloor: 'false'
+    homeMustSeeFloor: 'false'
+    homeWaterfall: 'true'
+    showFeatured: 'true'
+    mineWaterfall: 'true'
+    searchHotWords: 'true'
+    searchRanking: 'true'
+    searchBoardSights: 'true'
+    searchResultVideo: 'true'
+    searchResultNews: 'true'
+    searchExtraTabs: 'true'
+    movieHotTopic: 'true'
+    movieRelatedNews: 'true'
+    movieRelatedMovies: 'true'
+  enabled: false
+- url: https://raw.githubusercontent.com/nekosayax/TiebaLite/main/Tieba.Lite.yaml
+  compat_arguments:
+    屏蔽推荐页视频帖: 'true'
+    隐藏首页顶栏有料: 'true'
+    隐藏首页顶栏直播: 'true'
+    隐藏搜索框热词: 'true'
+    隐藏搜索页热榜: 'true'
+    隐藏搜索页快捷访问: 'true'
+    隐藏搜索结果页实时热点: 'true'
+    隐藏搜索结果页猜你还想搜: 'true'
+    隐藏搜索结果页相关用户: 'true'
+    隐藏进吧页吧单来袭: 'true'
+    隐藏吧主页聊天频道与标签: 'true'
+    隐藏吧内热门吧推荐: 'true'
+    隐藏吧内热点: 'true'
+    隐藏吧内吧友热议: 'true'
+    隐藏吧内每日话题: 'true'
+    隐藏我的页辅助功能: 'true'
+    隐藏我的页推广入口: 'true'
+    隐藏我的页常用功能: 'true'
+  enabled: false
+- url: https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/refs/heads/main/Meituan Waimai.plugin
+  compat_arguments:
+    hide_tab_shenquan: 'true'
+    hide_mine_assets: 'true'
+    hide_mine_wallet: 'true'
+    hide_mine_recommend: 'true'
+    hide_mine_favorite: 'false'
+    hide_mine_functions: 'false'
+    hide_mine_services: 'false'
+  enabled: true
+- url: https://codeberg.org/nekosayax/neko.hub/raw/branch/modules/Egern/Meituan.AdBlock.yaml
+  enabled: true
+- url: https://github.com/ConnersHua/RuleGo/raw/refs/heads/master/Surge/Module/GeoLoc.sgmodule
+  compat_arguments:
+    SNS: 新加坡手动
+  enabled: false
+- url: http://script.hub/file/_start_/https://ddgksf2013.top/rewrite/ZakerAds.conf/_end_/ZakerAds.sgmodule?type=qx-rewrite&n=Zaker%E5%8E%BB%E5%B9%BF%E5%91%8A%40ddgksf2013+%E5%8E%BB%E5%BC%80%E5%B1%8F&headers=User-Agent:surge&del=true&jqEnabled=true&target=surge-module&category=ddgksf2013
+  enabled: true
+- url: https://github.com/NSRingo/WeatherKit/releases/latest/download/iRingo.WeatherKit.yaml
+  compat_arguments:
+    AirQuality.Calculate.Algorithm: UBA
+    LogLevel: OFF
+  enabled: true
+- url: https://github.com/158212892/QuantumultXMark/raw/refs/heads/main/My/Egern/modules/PingMe.yaml
+  compat_arguments:
+    CAPTURE_ENABLED: 'true'
+    CRON_TASK: 18 8,20 * * *
+  enabled: true
+- url: https://raw.githubusercontent.com/158212892/QuantumultXMark/refs/heads/main/My/Egern/modules/WeTalk.yml
+  env:
+    CAPTURE_ENABLED: 'false'
+  enabled: true
+- url: https://raw.githubusercontent.com/IBL3ND/module/refs/heads/main/TestFlight.yaml
+  enabled: false
+- url: https://raw.githubusercontent.com/chmg2025/script/refs/heads/main/kugouvip.lpx
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/kugou(1).png
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/百度去广告.Ipx
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/Telegram.yaml
+  env:
+    CLIENT: Nagram
+  enabled: true
+- url: https://raw.githubusercontent.com/Tag36/Surge/refs/heads/main/cmcc.sgmodule
+  enabled: true
+- url: https://one-api.zzxu.de/one/one.sgmodule
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/螃蟹抓包解锁.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/PostBox_1.png
+- url: https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/partZ/ZhongYouHaoKeEStation.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/Orz-3/face/master/CN.png
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/GPS工具箱.module
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/波点音乐.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/bodianyinyue.png
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/喜马拉雅去广告.Ipx
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/喜马拉雅.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/ximalaya.png
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/Google搜索重定向.beta.sgmodule
+  enabled: true
+- url: https://raw.githubusercontent.com/anyehttp/quantumult-x/main/headers/wyy-surge.sgmodule
+  enabled: true
+- name: missav网页净化
+  url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/missav.module
+  enabled: true
+  icon: https://iili.io/KtHNDFe.png
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/夸克扫描王去广告.beta.sgmodule
+  enabled: true
+- url: https://raw.githubusercontent.com/QingRex/LoonKissSurge/refs/heads/main/Surge/Beta/夸克去广告.beta.sgmodule
+  enabled: true
+- url: https://raw.githubusercontent.com/xingjiu29/CHAGEE/refs/heads/main/CHAGEE.plugin
+  enabled: true
+- url: https://raw.githubusercontent.com/Thelongdarkorg/loon-plugins/main/wechat_ad_block.plugin
+  enabled: true
+- name: 微信小程序去广告
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/WeChatMiniAds.yaml
+  enabled: true
+- url: https://yfamilys.com/module/wechatad.module
+  enabled: true
+- url: https://raw.githubusercontent.com/xingjiu29/BaiduMap/refs/heads/main/BaiduMap.plugin
+  compat_arguments:
+    home_hide_feed: 'true'
+    home_hide_ai_trip: 'true'
+    search_hide_hotword: 'true'
+    search_hide_hotrank: 'true'
+    search_hide_ai: 'true'
+    search_hide_xiaodu: 'true'
+    poi_hide_ask_ai: 'true'
+    poi_hide_ai_search: 'true'
+    poi_hide_notes: 'true'
+    poi_hide_ai_review: 'true'
+    poi_hide_hotel: 'true'
+    poi_hide_surrounding: 'true'
+    poi_hide_discover: 'true'
+    route_hide_scenic: 'true'
+    mine_hide_ugc: 'true'
+  enabled: true
+- url: https://github.com/NSRingo/Maps/releases/latest/download/iRingo.Maps.sgmodule
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/哔哩哔哩.module
+  enabled: true
+- url: https://raw.githubusercontent.com/nekosayax/bilibiliEx/main/bilibiliEx.yaml
+  compat_arguments:
+    过滤推荐页视频流: 'true'
+    过滤推荐页竖屏视频: 'true'
+    隐藏直播页顶部轮播图: 'true'
+    直播强制最高画质: 'true'
+    隐藏搜索页热搜: 'true'
+    隐藏搜索框热词: 'true'
+    隐藏搜索页搜索发现: 'true'
+    隐藏搜索结果页游戏推广: 'true'
+    隐藏搜索结果页相关搜索: 'true'
+    隐藏播放结束页广告: 'true'
+    隐藏交互式弹幕: 'true'
+    隐藏关注页热门话题: 'true'
+    隐藏关注页最常访问: 'true'
+    关注页最常访问仅显示直播: 'false'
+    隐藏我的页创作中心: 'true'
+    隐藏我的页开通会员: 'true'
+    解锁付费个性装扮: 'true'
+    CDN优化: 'true'
+    CDN主机名: 0 阿里云 mirrorali
+    空降助手: 'true'
+    空降弹幕: 'true'
+    进度条标记: 'true'
+  enabled: false
+- url: https://raw.githubusercontent.com/ClydeTime/BiliBili/main/modules/BiliBili.Modified.sgmodule
+  enabled: false
+- url: https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/release/surge/module/bilibili.sgmodule
+  compat_arguments:
+    创作中心: '0'
+    过滤置顶评论广告: '0'
+    空降助手策略: 香港
+    优化CDN: upos-sz-mirrorcoso1.bilivideo.com
+    日志等级: '5'
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/bilibili_3.png
+- url: https://github.com/Biliverse/Enhanced/releases/latest/download/Biliverse.Enhanced.plugin
+  compat_arguments:
+    Home.Switch: 'true'
+    Home.Tab_default: '2037'
+    Home.Top_left: mine
+    Region.Switch: 'true'
+    Mine.Switch: 'true'
+    Mine.iPad.Switch: 'true'
+    Storage: PersistentStore
+    LogLevel: WARN
+  enabled: true
+- url: https://github.com/BiliUniverse/ADBlock/releases/latest/download/BiliBili.ADBlock.sgmodule
+  compat_arguments:
+    Feed.Activity: 'true'
+    Feed.Vertical: 'true'
+    LogLevel: OFF
+  enabled: false
+- url: https://github.com/DualSubs/AddOn/releases/latest/download/DualSubs.AddOn.MicrosoftTranslate.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Microsoft.png
+- url: https://github.com/Maasea/sgmodule/raw/master/YouTube.Enhance.sgmodule
+  compat_arguments:
+    屏蔽Shorts按钮: 'true'
+  enabled: false
+  icon: https://iili.io/KQ67Yxa.png
+- url: https://raw.githubusercontent.com/Hey-sayiwanna/YouTube-ChipBar-Surge/main/YouTube-ChipBar.sgmodule
+  compat_arguments:
+    仅保留核心标签: 'true'
+    隐藏Shorts按钮: 'true'
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/youtube(4).png
+- url: https://github.com/DualSubs/YouTube/releases/latest/download/DualSubs.YouTube.sgmodule
+  compat_arguments:
+    Type: Translate
+    Position: Reverse
+    Vendor: Microsoft
+    ShowOnly: 'true'
+    LogLevel: OFF
+  enabled: true
+- url: https://raw.githubusercontent.com/xingjiu29/Cainiao/refs/heads/main/Cainiao.plugin
+  enabled: true
+- url: https://raw.githubusercontent.com/ishowshu/loon/refs/heads/main/plugin/amap-new.lpx
+  enabled: true
+- url: https://cdn.jsdelivr.net/gh/LM-HK/egern-widgets@ab3c74cb9cc50713bf250160b02b5c72f7ff1d71/51cg-adblock.yaml
+  enabled: true
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/ad(7).png
+- url: https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmodule
+  compat_arguments:
+    精简首页顶栏: '1'
+  enabled: true
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/pinduoduo_01.png
+- url: https://raw.githubusercontent.com/xingjiu29/KFC/refs/heads/main/KFC.plugin
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/京东去直播.yaml
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/jingdong.png
+- url: https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/JD.png
+- url: https://raw.githubusercontent.com/xingjiu29/Taobao/refs/heads/main/Taobao.plugin
+  compat_arguments:
+    hide_home_icon_bar: 'true'
+    tab_hide_shangou: 'true'
+    tab_hide_guobu: 'true'
+    tab_hide_double12: 'true'
+    tab_hide_fliggy: 'true'
+    tab_hide_chuanda: 'true'
+    tab_hide_jujia: 'true'
+    tab_hide_meishi: 'true'
+    tab_hide_shuma: 'true'
+    tab_hide_xinpin: 'true'
+    tab_hide_yundong: 'true'
+    tab_hide_meizhuang: 'true'
+    tab_hide_huwai: 'true'
+    tab_hide_muying: 'true'
+    mine_hide_coupon_card: 'true'
+  enabled: true
+- url: https://raw.githubusercontent.com/xingjiu29/Tmall/refs/heads/main/Tmall.plugin
+  compat_arguments:
+    home_hide_cash_icon: 'true'
+    home_hide_hot_words: 'true'
+    home_hide_icon_bar: 'true'
+    home_hide_promo_cards: 'true'
+    tab_hide_alihealth: 'true'
+    tab_hide_guobu: 'true'
+    tab_hide_baibu: 'true'
+    mine_hide_coupon_card: 'true'
+    mine_hide_icon_bar: 'true'
+  enabled: true
+- url: https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/refs/heads/main/TaobaoFlash/TaobaoFlashPure.plugin
+  enabled: true
+  icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/taobao.png
+- url: https://raw.githubusercontent.com/Xiang-0925/Loon-Plugins/main/vipshop-waterfall-hide.plugin
+  enabled: true
+- url: https://raw.githubusercontent.com/ishowshu/loon/refs/heads/main/plugin/goofish.lpx
+  enabled: true
+- url: https://github.com/DualSubs/Spotify/releases/latest/download/DualSubs.Spotify.sgmodule
+  compat_arguments:
+    Vendor: Microsoft
+    LogLevel: OFF
+  enabled: true
+- url: https://raw.githubusercontent.com/app2smile/rules/master/module/spotify.module
+  enabled: true
+  icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Spotify.png
+- url: https://raw.githubusercontent.com/Xiang-0925/Loon-Plugins/main/netease-news.plugin
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/建工计算器.module
+  enabled: true
+- url: https://raw.githubusercontent.com/sub-store-org/Sub-Store/master/config/Surge.sgmodule
+  enabled: false
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/SubStore.png
+- url: https://raw.githubusercontent.com/Script-Hub-Org/Script-Hub/main/modules/script-hub.surge.sgmodule
+  enabled: true
+  icon: https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Script-Hub.png
+- url: https://github.com/chavyleung/scripts/raw/master/box/rewrite/boxjs.rewrite.surge.sgmodule
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-egern.yaml
+  env:
+    POLICY: 香港
+    MODE_NAME: 规则模式
+    SAMPLE_MIN: '10'
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/net-radar-trend.yaml
+  env:
+    SAMPLE_MIN: '10'
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/sub-traffic-hark-v2.yaml
+  env:
+    WIDGET_TITLE: 鸡舍余粮
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/南方电网小组件.yaml
+  compat_arguments:
+    csgCapture: 'true'
+  enabled: true
+- url: https://cdn.jsdelivr.net/gh/zhaohantao1360-hash/Hark@main/china-mobile-hark-dash.yaml
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/GasPrice-hark.yaml
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/股市小组件.yaml
+  env:
+    KLINE_PERIOD: 5分钟
+  enabled: true
+- url: https://raw.githubusercontent.com/jadkg/egern/refs/heads/main/贵金属期货.yaml
+  env:
+    INDEXES: 113.aum,113.agm,101.GC00Y
+    KLINE_PERIOD: 日K
+  enabled: true
